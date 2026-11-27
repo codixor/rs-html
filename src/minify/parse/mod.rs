@@ -55,6 +55,19 @@ impl Code<'_> {
         Code::new_with_opts(code, ParseOpts::default())
     }
 
+    pub(super) fn raw_text_extent(&self, matcher: &aho_corasick::AhoCorasick) -> (usize, bool) {
+        let bytes = self.as_slice();
+        matcher
+            .find_iter(bytes)
+            .find(|m| {
+                matches!(
+                    bytes.get(m.end()),
+                    Some(b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r' | 0x0c)
+                )
+            })
+            .map_or((bytes.len(), true), |m| (m.start(), false))
+    }
+
     pub fn as_slice(&self) -> &[u8] {
         &self.code[self.next..]
     }

@@ -6,10 +6,7 @@ use crate::parse::content::ParsedContent;
 use crate::tag::TAG_TEXTAREA_END;
 
 pub fn parse_textarea_content(code: &mut Code) -> ParsedContent {
-    let (len, closing_tag_omitted) = match TAG_TEXTAREA_END.find(code.as_slice()) {
-        Some(m) => (m.start(), false),
-        None => (code.rem(), true),
-    };
+    let (len, closing_tag_omitted) = code.raw_text_extent(&TAG_TEXTAREA_END);
     ParsedContent {
         closing_tag_omitted,
         children: vec![NodeData::RcdataContent {
