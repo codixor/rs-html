@@ -271,7 +271,7 @@ pub fn parse_content(
                 // We must skip past opening as otherwise something like `{%}` matches both opening and closing delimiters.
                 let len = match closing_matcher.find(&code.as_slice()[2..]) {
                     // It's probably safer to assume it's implicitly closed by EOF instead of reinterpreting as literal HTML text and possibly mangling template code.
-                    Some(m) => 2 + m.end(),
+                    Some(m) => m.end(),
                     None => code.rem(),
                 };
                 nodes.push(NodeData::Opaque {
