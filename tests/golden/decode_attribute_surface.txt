@@ -1,0 +1,20 @@
+attribute_equal_guard=&amp=roll
+attribute_equal_guard.string=&amp=roll
+attribute_equal_guard.vec=&amp=roll
+attribute_equal_guard.writer=&amp=roll
+attribute_semicolon=&=roll
+attribute_semicolon.string=&=roll
+attribute_semicolon.vec=&=roll
+attribute_semicolon.writer=&=roll
+attribute_prefix_guard=&nbspx
+attribute_prefix_guard.string=&nbspx
+attribute_prefix_guard.vec=&nbspx
+attribute_prefix_guard.writer=&nbspx
+attribute_numeric=© copyright
+attribute_numeric.string=© copyright
+attribute_numeric.vec=© copyright
+attribute_numeric.writer=© copyright
+attribute_windows_1252=€
+attribute_windows_1252.string=€
+attribute_windows_1252.vec=€
+attribute_windows_1252.writer=€

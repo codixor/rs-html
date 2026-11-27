@@ -1,0 +1,143 @@
+[package]
+name = "rs-html"
+description = "Context-aware HTML encoding and entity decoding with no_std support"
+readme = "README.md"
+repository = "https://github.com/codixor/rs-html"
+publish = ["crates-io"]
+include = ["/src/**", "/benches/**", "/examples/**", "/tests/**", "/data/**", "!/benches/results/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", "/THIRD-PARTY-NOTICES.md"]
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+version = "0.1.0"
+
+[lib]
+name = "rs_html"
+path = "src/lib.rs"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--generate-link-to-definition"]
+
+[dependencies]
+utf8-width = "0.1.9"
+memchr = { version = "2.8.3", default-features = false, optional = true }
+smallvec = { version = "1.16.6", default-features = false, optional = true }
+compact_str = { version = "0.10.0", default-features = false, optional = true }
+zerocopy = { version = "0.8.66", default-features = false, optional = true }
+itoa = { version = "1.0.19", optional = true }
+rayon = { version = "1.12.0", optional = true }
+ahash = { version = "0.8.14", optional = true }
+itertools = { version = "0.15.0", optional = true }
+serde = { version = "1.0.229", default-features = false, optional = true, features = ["derive"] }
+serde_json = { version = "1.0.154", default-features = false, optional = true, features = ["std"] }
+rs-json = { version = "0.5.0", default-features = false, optional = true, features = ["ld"] }
+rs-js = { version = "0.1.1", default-features = false, optional = true }
+rs-stylis = { version = "0.2.0", default-features = false, optional = true }
+aho-corasick = { version = "1.1.5", optional = true }
+once_cell = { version = "1.21.4", optional = true }
+thiserror = { version = "2.0.21", optional = true }
+
+[features]
+default = ["std", "perf"]
+std = []
+head = []
+head-json-ld = ["head", "std", "dep:rs-json"]
+rayon = ["dep:rayon", "std"]
+perf = [
+  "perf-memchr",
+  "perf-smallvec",
+  "perf-compact-str",
+  "perf-zerocopy",
+  "perf-itoa",
+]
+perf-memchr = ["dep:memchr"]
+perf-smallvec = ["dep:smallvec"]
+perf-compact-str = ["dep:compact_str"]
+perf-zerocopy = ["dep:zerocopy"]
+perf-itoa = ["dep:itoa"]
+__sync-spec-data = ["std", "dep:itertools", "dep:serde", "dep:serde_json"]
+minify = [
+  "std",
+  "dep:ahash",
+  "dep:aho-corasick",
+  "dep:memchr",
+  "dep:once_cell",
+  "dep:thiserror",
+  "dep:rs-stylis",
+  "dep:rs-js",
+]
+
+[lints.rust]
+unsafe_code = "warn"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support", "html_reports", "plotters"] }
+pretty_assertions = "1.4.1"
+indoc = "2.0.8"
+predicates = "3.1.4"
+arrayvec = "0.7.8"
+indexmap = "2.14.2"
+hashbrown = "0.17.2"
+ahash = "0.8.14"
+itoa = "1.0.19"
+
+[[bench]]
+name = "feature_matrix"
+harness = false
+
+[[bench]]
+name = "head_metadata"
+harness = false
+required-features = ["head"]
+
+[[bench]]
+name = "rayon_batch"
+harness = false
+required-features = ["rayon"]
+
+[[bench]]
+name = "minify_core"
+harness = false
+required-features = ["minify"]
+
+[[example]]
+name = "minify"
+required-features = ["minify"]
+
+[[example]]
+name = "minify_builder"
+required-features = ["minify"]
+
+[[example]]
+name = "head_minimal_seo"
+required-features = ["head"]
+
+[[example]]
+name = "head_localized_ecommerce"
+required-features = ["head"]
+
+[[example]]
+name = "head_article_news"
+required-features = ["head"]
+
+[[example]]
+name = "head_open_graph_twitter"
+required-features = ["head"]
+
+[[example]]
+name = "head_json_ld"
+required-features = ["head-json-ld"]
+
+[[bin]]
+name = "sync-spec-data"
+path = "src/bin/sync_spec_data.rs"
+required-features = ["__sync-spec-data"]
+
+[[bin]]
+name = "sync-unicode-data"
+path = "src/bin/sync_unicode_data.rs"
+required-features = ["__sync-spec-data"]
