@@ -3,7 +3,7 @@
 #[test]
 fn deep_document_is_returned_intact_with_a_warning() {
     let input = format!("{}text{}", "<span>".repeat(65), "</span>".repeat(65));
-    let result = rs_html::minify_with_report(input.as_bytes(), &Default::default());
+    let result = rs_html::minify_with_report(input.as_bytes(), &rs_html::MinifyCfg::default());
     assert_eq!(result.code(), input.as_bytes());
     assert!(matches!(
         result.warnings(),

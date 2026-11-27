@@ -27,7 +27,6 @@ zerocopy = { version = "0.8.66", default-features = false, optional = true }
 itoa = { version = "1.0.19", optional = true }
 rayon = { version = "1.12.0", optional = true }
 ahash = { version = "0.8.14", optional = true }
-itertools = { version = "0.15.0", optional = true }
 serde = { version = "1.0.229", default-features = false, optional = true, features = ["derive"] }
 serde_json = { version = "1.0.154", default-features = false, optional = true, features = ["std"] }
 rs-json = { version = "0.5.0", default-features = false, optional = true, features = ["ld"] }
@@ -55,7 +54,7 @@ perf-smallvec = ["dep:smallvec"]
 perf-compact-str = ["dep:compact_str"]
 perf-zerocopy = ["dep:zerocopy"]
 perf-itoa = ["dep:itoa"]
-__sync-spec-data = ["std", "dep:itertools", "dep:serde", "dep:serde_json"]
+__sync-spec-data = ["std", "dep:serde", "dep:serde_json"]
 minify = [
   "std",
   "dep:ahash",

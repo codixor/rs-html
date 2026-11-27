@@ -275,7 +275,7 @@ fn supports_typed_app_and_verification_metadata() {
 fn supports_raw_json_ld_scripts() {
     let head = HeadBuilder::new()
         .json_ld_raw(
-            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget </script>"}"#,
+            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget <!-- </script>"}"#,
         )
         .build();
 
@@ -285,7 +285,7 @@ fn supports_raw_json_ld_scripts() {
             "<head>",
             "<meta charset=\"utf-8\">",
             "<script type=\"application/ld+json\">",
-            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget \u003c/script>"}"#,
+            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget \u003c!-- \u003c/script>"}"#,
             "</script>",
             "</head>",
         )
