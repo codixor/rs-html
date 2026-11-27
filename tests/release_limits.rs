@@ -12,5 +12,5 @@ fn deep_document_is_returned_intact_with_a_warning() {
     let mut output = Vec::new();
     let error = rs_html::canonicalize(&mut output, input.as_bytes()).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
-    assert!(output.is_empty());
+    assert_eq!(output.len(), 0);
 }

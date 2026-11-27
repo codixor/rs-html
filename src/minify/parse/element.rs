@@ -89,7 +89,7 @@ pub fn parse_tag(code: &mut Code) -> ParsedTag {
                 WHITESPACE_OR_SLASH_OR_EQUALS_OR_RIGHT_CHEVRON,
             ),
         );
-        debug_assert!(!attr_name.is_empty());
+        debug_assert_ne!(attr_name.len(), 0);
         attr_name.make_ascii_lowercase();
         // See comment for WHITESPACE_OR_SLASH in codepoints.ts for details of complex attr parsing.
         code.shift_while_in_lookup(WHITESPACE);

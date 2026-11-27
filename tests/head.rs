@@ -285,7 +285,7 @@ fn supports_raw_json_ld_scripts() {
             "<head>",
             "<meta charset=\"utf-8\">",
             "<script type=\"application/ld+json\">",
-            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget <\/script>"}"#,
+            r#"{"@context":"https://schema.org","@type":"Thing","name":"Widget \u003c/script>"}"#,
             "</script>",
             "</head>",
         )

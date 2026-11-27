@@ -7,7 +7,7 @@ publish = ["crates-io"]
 include = ["/src/**", "/benches/**", "/examples/**", "/tests/**", "/data/**", "!/benches/results/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", "/THIRD-PARTY-NOTICES.md"]
 edition = "2024"
 rust-version = "1.100"
-license = "MIT OR Apache-2.0"
+license = "MIT AND (MIT OR Apache-2.0) AND Unicode-3.0 AND CC-BY-4.0 AND BSD-3-Clause"
 version = "0.1.0"
 
 [lib]

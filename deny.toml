@@ -22,3 +22,11 @@ unknown-git = "deny"
 [[licenses.exceptions]]
 name = "libfuzzer-sys"
 allow = ["NCSA"]
+
+[[licenses.exceptions]]
+name = "rs-html"
+allow = ["CC-BY-4.0"]
+
+[[licenses.exceptions]]
+name = "rs-stylis"
+allow = ["CC-BY-4.0", "W3C-20150513"]

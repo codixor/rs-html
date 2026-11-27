@@ -8,7 +8,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use crate::{encode_double_quoted_attribute, encode_script, encode_text};
+use crate::{encode_double_quoted_attribute, encode_text};
 
 #[cfg(feature = "perf-compact-str")]
 use compact_str::CompactString;
@@ -1329,7 +1329,13 @@ impl Head {
 
         for json in &self.json_ld_scripts {
             out.write_str(r#"<script type="application/ld+json">"#)?;
-            out.write_str(encode_script(as_head_str(json)).as_ref())?;
+            // A JSON Unicode escape preserves the string value in an HTML raw-text element.
+            for (index, segment) in as_head_str(json).split('<').enumerate() {
+                if index != 0 {
+                    out.write_str(r"\u003c")?;
+                }
+                out.write_str(segment)?;
+            }
             out.write_str("</script>")?;
         }
 

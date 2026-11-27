@@ -89,7 +89,7 @@ pub fn minify_content(
                         ..
                     } = &mut previous_nodes[index_of_last_nonempty_text_or_elem as usize]
                     {
-                        debug_assert!(next_sibling_element_name.is_empty());
+                        debug_assert_eq!(next_sibling_element_name.len(), 0);
                         next_sibling_element_name.extend_from_slice(name);
                     };
                 };

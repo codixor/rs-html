@@ -209,7 +209,7 @@ pub fn parse_content(
         if typ == OpeningTag || typ == ClosingTag {
             let name = peek_tag_name(code);
             if typ == OpeningTag {
-                debug_assert!(!name.is_empty());
+                debug_assert_ne!(name.len(), 0);
                 if can_omit_as_before(parent, &name) {
                     // The upcoming opening tag implicitly closes the current element e.g. `<tr><td>(current position)<td>`.
                     typ = OmittedClosingTag;

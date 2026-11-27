@@ -114,7 +114,7 @@ pub fn minify_element(
     }
 
     if closing_tag == ElementClosingTag::SelfClosing || closing_tag == ElementClosingTag::Void {
-        debug_assert!(children.is_empty());
+        debug_assert_eq!(children.len(), 0);
         return;
     };
 
