@@ -5,9 +5,10 @@ use std::io::{self, Write};
 macro_rules! parse_script {
     ($e:expr, $step:ident, $b:block, $bq:block, $bc:block $(, $($addi:expr),+)?) => {
         match $step {
+            // A new opening bracket always starts a fresh delimiter, including after a partial match.
+            _ if $e == b'<' => $step = 1,
             0 => {
                 match $e {
-                    b'<' => $step = 1,
                     b'\\' => $step = 100,
                     _ => (),
                 }
@@ -15,7 +16,7 @@ macro_rules! parse_script {
             1 => {
                 match $e {
                     b'\\' => $step = 2,
-                    _ => (),
+                    _ => $step = 0,
                 }
             }
             2 => {
@@ -73,7 +74,7 @@ macro_rules! parse_script {
             }
             9 => {
                 match $e {
-                    b'>' | 9..=13 | 28..=32 => {
+                    b'>' | b'/' | 9..=13 | 28..=32 => {
                         $step = 0;
                         $b
                     },
@@ -100,7 +101,6 @@ macro_rules! parse_script {
             }
             100 => {
                 match $e {
-                    b'<' => $step = 1,
                      $($(| $addi)+ => {
                         $step = 0;
                         $bq

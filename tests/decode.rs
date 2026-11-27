@@ -22,11 +22,21 @@ fn golden_path(name: &str) -> PathBuf {
 
 fn assert_golden(name: &str, actual: &str) {
     let path = golden_path(name);
+    #[cfg(feature = "std")]
     if std::env::var_os("UPDATE_GOLDENS").is_some() {
         fs::create_dir_all(path.parent().expect("golden dir")).expect("golden dir should build");
         fs::write(&path, actual).expect("golden should write");
     }
     let expected = fs::read_to_string(&path).expect("golden should exist");
+    #[cfg(not(feature = "std"))]
+    let expected: String = expected
+        .split_inclusive('\n')
+        .filter(|line| {
+            !line
+                .split_once('=')
+                .is_some_and(|(label, _)| label.ends_with(".writer"))
+        })
+        .collect();
     assert_eq!(actual, expected, "golden mismatch for {name}");
 }
 
