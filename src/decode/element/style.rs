@@ -106,24 +106,6 @@ macro_rules! parse_style {
     };
 }
 
-macro_rules! parse_style_single_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style!($e, $step, $b, $bq, $bc, b'\'');
-    };
-}
-
-macro_rules! parse_style_double_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style!($e, $step, $b, $bq, $bc, b'"');
-    };
-}
-
-macro_rules! parse_style_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style!($e, $step, $b, $bq, $bc, b'\'', b'"');
-    };
-}
-
 decode_impl! {
     6;
     /// The following substring is unescaped:
@@ -140,54 +122,35 @@ decode_impl! {
     decode_style_to_writer;
 }
 
-decode_impl! {
-    6;
-    /// The following substring and character is unescaped:
-    ///
-    /// * `<\/style>` => `</style>`
-    /// * `\'` => `'`
-    parse_style_single_quoted_text;
-    /// Decode text from a single quoted text in the `<style>` element.
-    decode_style_single_quoted_text;
-    /// Write text from a single quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    decode_style_single_quoted_text_to_string;
-    /// Write text from a single quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    decode_style_single_quoted_text_to_vec;
-    /// Write text from a single quoted text in the `<style>` element to a writer.
-    decode_style_single_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Decodes escapes produced by [`encode_style_single_quoted_text`](crate::encode_style_single_quoted_text).",
+    decode,
+    Css,
+    Single,
+    decode_style_single_quoted_text,
+    decode_style_single_quoted_text_to_string,
+    decode_style_single_quoted_text_to_vec,
+    decode_style_single_quoted_text_to_writer
+);
 
-decode_impl! {
-    6;
-    /// The following substring and character are unescaped:
-    ///
-    /// * `<\/style>` => `</style>`
-    /// * `\"` => `"`
-    parse_style_double_quoted_text;
-    /// Decode text from a double quoted text in the `<style>` element.
-    decode_style_double_quoted_text;
-    /// Write text from a double quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    decode_style_double_quoted_text_to_string;
-    /// Write text from a double quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    decode_style_double_quoted_text_to_vec;
-    /// Write text from a double quoted text in the `<style>` element to a writer.
-    decode_style_double_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Decodes escapes produced by [`encode_style_double_quoted_text`](crate::encode_style_double_quoted_text).",
+    decode,
+    Css,
+    Double,
+    decode_style_double_quoted_text,
+    decode_style_double_quoted_text_to_string,
+    decode_style_double_quoted_text_to_vec,
+    decode_style_double_quoted_text_to_writer
+);
 
-decode_impl! {
-    6;
-    /// The following substring and characters are unescaped:
-    ///
-    /// * `<\/style>` => `</style>`
-    /// * `\"` => `"`
-    /// * `\'` => `'`
-    parse_style_quoted_text;
-    /// Decode text from a quoted text in the `<style>` element.
-    decode_style_quoted_text;
-    /// Write text from a quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    decode_style_quoted_text_to_string;
-    /// Write text from a quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    decode_style_quoted_text_to_vec;
-    /// Write text from a quoted text in the `<style>` element to a writer.
-    decode_style_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Decodes escapes produced by [`encode_style_quoted_text`](crate::encode_style_quoted_text).",
+    decode,
+    Css,
+    Both,
+    decode_style_quoted_text,
+    decode_style_quoted_text_to_string,
+    decode_style_quoted_text_to_vec,
+    decode_style_quoted_text_to_writer
+);

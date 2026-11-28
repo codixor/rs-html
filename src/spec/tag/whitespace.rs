@@ -294,6 +294,7 @@ pub fn get_whitespace_minification_for_tag(
                     .unwrap_or(&DEFAULT_HTML)
             }
         }
+        Namespace::MathMl => WHITESPACE_SENSITIVE,
         Namespace::Svg => SVG_TAG_WHITESPACE_MINIFICATION
             .get(tag_name)
             .unwrap_or(&DEFAULT_SVG),

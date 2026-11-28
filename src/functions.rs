@@ -24,16 +24,6 @@ use std::io::{self, Write};
 #[cfg(feature = "perf-zerocopy")]
 use zerocopy::IntoBytes;
 
-#[cfg(feature = "perf-memchr")]
-#[inline]
-fn earliest(lhs: Option<usize>, rhs: Option<usize>) -> Option<usize> {
-    match (lhs, rhs) {
-        (Some(lhs), Some(rhs)) => Some(lhs.min(rhs)),
-        (Some(index), None) | (None, Some(index)) => Some(index),
-        (None, None) => None,
-    }
-}
-
 /// Finds the first occurrence of a single target byte.
 ///
 /// With `perf-memchr` enabled this dispatches to `memchr`; otherwise it falls
@@ -85,8 +75,6 @@ pub(crate) fn find_any3(bytes: &[u8], first: u8, second: u8, third: u8) -> Optio
 
 /// Finds the first occurrence of any of four target bytes.
 ///
-/// When `perf-memchr` is enabled this composes smaller `memchr` calls and keeps
-/// the earliest hit.
 #[inline]
 pub(crate) fn find_any4(
     bytes: &[u8],
@@ -95,20 +83,9 @@ pub(crate) fn find_any4(
     third: u8,
     fourth: u8,
 ) -> Option<usize> {
-    #[cfg(feature = "perf-memchr")]
-    {
-        earliest(
-            memchr::memchr3(first, second, third, bytes),
-            memchr::memchr(fourth, bytes),
-        )
-    }
-
-    #[cfg(not(feature = "perf-memchr"))]
-    {
-        bytes
-            .iter()
-            .position(|&byte| byte == first || byte == second || byte == third || byte == fourth)
-    }
+    bytes
+        .iter()
+        .position(|&byte| byte == first || byte == second || byte == third || byte == fourth)
 }
 
 /// Finds the first occurrence of any of five target bytes.
@@ -121,20 +98,9 @@ pub(crate) fn find_any5(
     fourth: u8,
     fifth: u8,
 ) -> Option<usize> {
-    #[cfg(feature = "perf-memchr")]
-    {
-        earliest(
-            memchr::memchr3(first, second, third, bytes),
-            memchr::memchr2(fourth, fifth, bytes),
-        )
-    }
-
-    #[cfg(not(feature = "perf-memchr"))]
-    {
-        bytes.iter().position(|&byte| {
-            byte == first || byte == second || byte == third || byte == fourth || byte == fifth
-        })
-    }
+    bytes.iter().position(|&byte| {
+        byte == first || byte == second || byte == third || byte == fourth || byte == fifth
+    })
 }
 
 /// Finds the first occurrence of any of six target bytes.
@@ -148,25 +114,14 @@ pub(crate) fn find_any6(
     fifth: u8,
     sixth: u8,
 ) -> Option<usize> {
-    #[cfg(feature = "perf-memchr")]
-    {
-        earliest(
-            memchr::memchr3(first, second, third, bytes),
-            memchr::memchr3(fourth, fifth, sixth, bytes),
-        )
-    }
-
-    #[cfg(not(feature = "perf-memchr"))]
-    {
-        bytes.iter().position(|&byte| {
-            byte == first
-                || byte == second
-                || byte == third
-                || byte == fourth
-                || byte == fifth
-                || byte == sixth
-        })
-    }
+    bytes.iter().position(|&byte| {
+        byte == first
+            || byte == second
+            || byte == third
+            || byte == fourth
+            || byte == fifth
+            || byte == sixth
+    })
 }
 
 /// Rebuilds a `String` from bytes produced by the crate's own encoders.

@@ -16,6 +16,7 @@ pub mod minify;
 mod parallel;
 #[cfg(feature = "minify")]
 pub(crate) mod pattern;
+mod quoted;
 #[cfg(feature = "minify")]
 pub(crate) mod spec;
 #[cfg(feature = "minify")]
@@ -26,9 +27,9 @@ pub use encode::*;
 #[cfg(feature = "head")]
 pub use head::{
     ColorSchemeHint, Direction as HeadDirection, Head, HeadBuilder, HeadDocumentMeta,
-    HeadLocalization, HeadValidationError, LinkTag, MaxImagePreview, MetaTag, OpenGraph,
-    OpenGraphArticle, OpenGraphMedia, RobotsDirectives, TwitterApp, TwitterCard, TwitterCardKind,
-    TwitterPlayer,
+    HeadLocalization, HeadValidationError, InvalidAttributeName, LinkTag, MaxImagePreview, MetaTag,
+    OpenGraph, OpenGraphArticle, OpenGraphMedia, RobotsDirectives, TwitterApp, TwitterCard,
+    TwitterCardKind, TwitterPlayer,
 };
 #[cfg(feature = "minify")]
 pub use minify::{

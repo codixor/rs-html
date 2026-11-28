@@ -15,3 +15,44 @@ fn raw_text_encoding_recognizes_adjacent_delimiters() {
         }
     }
 }
+
+#[test]
+fn quoted_helpers_serialize_raw_javascript_and_css_values() {
+    use rs_html::{
+        decode_script_double_quoted_text, decode_script_quoted_text,
+        decode_script_single_quoted_text, decode_style_double_quoted_text,
+        decode_style_quoted_text, decode_style_single_quoted_text,
+        encode_script_double_quoted_text, encode_script_quoted_text,
+        encode_script_single_quoted_text, encode_style_double_quoted_text,
+        encode_style_quoted_text, encode_style_single_quoted_text,
+    };
+
+    let raw = "C:\\new\\\"'\r\nA\\</sTyLe></ScRiPt><!--";
+    let js = r#"C:\\new\\\"\'\r\nA\\\x3c/sTyLe>\x3c/ScRiPt>\x3c!--"#;
+    let css = r#"C:\\new\\\"\'\d \a A\\\3c /sTyLe>\3c /ScRiPt>\3c !--"#;
+    assert_eq!(encode_script_quoted_text(raw), js);
+    assert_eq!(encode_style_quoted_text(raw), css);
+    assert_eq!(decode_script_quoted_text(js), raw);
+    assert_eq!(decode_style_quoted_text(css), raw);
+    assert_eq!(
+        decode_script_single_quoted_text(&encode_script_single_quoted_text(raw)),
+        raw
+    );
+    assert_eq!(
+        decode_script_double_quoted_text(&encode_script_double_quoted_text(raw)),
+        raw
+    );
+    assert_eq!(
+        decode_style_single_quoted_text(&encode_style_single_quoted_text(raw)),
+        raw
+    );
+    assert_eq!(
+        decode_style_double_quoted_text(&encode_style_double_quoted_text(raw)),
+        raw
+    );
+    assert_eq!(encode_style_quoted_text("\0"), "\u{fffd}");
+    assert_eq!(
+        decode_script_quoted_text(&encode_script_quoted_text("\0\u{2028}\u{2029}")),
+        "\0\u{2028}\u{2029}"
+    );
+}

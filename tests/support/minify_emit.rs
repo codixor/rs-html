@@ -35,7 +35,7 @@ fn test_encode_unquoted() {
 }
 
 #[test]
-fn test_encode_entities_preserves_bare_ampersands_and_known_entities() {
-    let min = encode_entities(br#"rock & roll &amp; &&#169;"#, false, true);
-    assert_eq!(min, br#"rock & roll &amp; &&#169;"#);
+fn test_encode_entities_preserves_literal_ampersands_and_entity_text() {
+    let min = encode_entities(br#"rock & roll &amp; &&#169;"#, false);
+    assert_eq!(min, br#"rock & roll &amp;amp; &&amp;#169;"#);
 }

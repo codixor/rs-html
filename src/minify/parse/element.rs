@@ -7,7 +7,6 @@ use crate::minify::r#gen::codepoints::ATTR_QUOTE;
 use crate::minify::r#gen::codepoints::DOUBLE_QUOTE;
 use crate::minify::r#gen::codepoints::NOT_UNQUOTED_ATTR_VAL_CHAR;
 use crate::minify::r#gen::codepoints::SINGLE_QUOTE;
-use crate::minify::r#gen::codepoints::TAG_NAME_CHAR;
 use crate::minify::r#gen::codepoints::WHITESPACE;
 use crate::minify::r#gen::codepoints::WHITESPACE_OR_SLASH;
 use crate::minify::r#gen::codepoints::WHITESPACE_OR_SLASH_OR_EQUALS_OR_RIGHT_CHEVRON;
@@ -30,7 +29,12 @@ fn parse_tag_name(code: &mut Code) -> Vec<u8> {
     debug_assert!(code.as_slice().starts_with(b"<"));
     code.shift(1);
     code.shift_if_next(b'/');
-    let mut name = code.copy_and_shift_while_in_lookup(TAG_NAME_CHAR);
+    let len = code
+        .as_slice()
+        .iter()
+        .position(|&c| WHITESPACE[c] || matches!(c, b'/' | b'>'))
+        .unwrap_or(code.rem());
+    let mut name = code.copy_and_shift(len);
     name.make_ascii_lowercase();
     name
 }
@@ -123,7 +127,7 @@ pub fn parse_tag(code: &mut Code) -> ParsedTag {
                 value: Vec::new(),
             }
         };
-        attributes.insert(attr_name, attr_value);
+        attributes.entry(attr_name).or_insert(attr_value);
     }
     ParsedTag {
         attributes,
@@ -140,8 +144,16 @@ pub fn parse_element(code: &mut Code, ns: Namespace, parent: &[u8]) -> NodeData 
         self_closing,
     } = parse_tag(code);
 
-    // Embedded svg tags are immediately in the svg namespace and must be parsed as such.
-    let ns = if elem_name == b"svg" {
+    let math_text_integration = ns == Namespace::MathMl
+        && matches!(parent, b"mi" | b"mo" | b"mn" | b"ms" | b"mtext")
+        && !matches!(elem_name.as_slice(), b"mglyph" | b"malignmark");
+    let ns = if ns == Namespace::Html || math_text_integration {
+        match elem_name.as_slice() {
+            b"math" => Namespace::MathMl,
+            b"svg" => Namespace::Svg,
+            _ => Namespace::Html,
+        }
+    } else if ns == Namespace::MathMl && parent == b"annotation-xml" && elem_name == b"svg" {
         Namespace::Svg
     } else {
         ns
@@ -158,7 +170,7 @@ pub fn parse_element(code: &mut Code, ns: Namespace, parent: &[u8]) -> NodeData 
             next_sibling_element_name: Vec::new(),
         };
     };
-    if VOID_TAGS.contains(elem_name.as_slice()) {
+    if ns == Namespace::Html && VOID_TAGS.contains(elem_name.as_slice()) {
         return NodeData::Element {
             attributes,
             children: Vec::new(),
@@ -169,11 +181,26 @@ pub fn parse_element(code: &mut Code, ns: Namespace, parent: &[u8]) -> NodeData 
         };
     };
 
+    let html_integration = match (ns, elem_name.as_slice()) {
+        (Namespace::MathMl, b"annotation-xml") => {
+            attributes.get(b"encoding".as_ref()).is_some_and(|a| {
+                a.value.eq_ignore_ascii_case(b"text/html")
+                    || a.value.eq_ignore_ascii_case(b"application/xhtml+xml")
+            })
+        }
+        (Namespace::Svg, b"foreignobject" | b"desc" | b"title") => true,
+        _ => false,
+    };
+    let child_ns = if html_integration {
+        Namespace::Html
+    } else {
+        ns
+    };
     let ParsedContent {
         closing_tag_omitted,
         children,
     } = match (ns, elem_name.as_slice()) {
-        (_, b"script") => match attributes.get(b"type".as_ref()) {
+        (Namespace::Html | Namespace::Svg, b"script") => match attributes.get(b"type".as_ref()) {
             Some(typ) if typ.as_slice() == b"module" => {
                 parse_script_content(code, ScriptOrStyleLang::JSModule)
             }
@@ -182,10 +209,10 @@ pub fn parse_element(code: &mut Code, ns: Namespace, parent: &[u8]) -> NodeData 
             }
             _ => parse_script_content(code, ScriptOrStyleLang::JS),
         },
-        (_, b"style") => parse_style_content(code),
+        (Namespace::Html | Namespace::Svg, b"style") => parse_style_content(code),
         (Namespace::Html, b"textarea") => parse_textarea_content(code),
         (Namespace::Html, b"title") => parse_title_content(code),
-        _ => parse_content(code, ns, parent, &elem_name),
+        _ => parse_content(code, child_ns, parent, &elem_name),
     };
 
     if !closing_tag_omitted {

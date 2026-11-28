@@ -6,32 +6,22 @@ use crate::tag::TAG_TITLE_END;
 
 pub fn minify_rcdata(cfg: &Cfg, out: &mut Vec<u8>, typ: RcdataContentType, text: &[u8]) {
     // Encode entities, since they're still decoded by the browser.
-    let html = encode_entities(text, false, !cfg.allow_optimal_entities);
+    let html = encode_entities(text, false);
 
     // Since the text has been decoded, there may be unintentional matches to end tags that we must escape.
-    let html = match typ {
+    let end_tag = match typ {
         RcdataContentType::Textarea => &*TAG_TEXTAREA_END,
         RcdataContentType::Title => &*TAG_TITLE_END,
+    };
+    let mut start = 0;
+    for matched in end_tag.find_iter(&html) {
+        out.extend_from_slice(&html[start..matched.start()]);
+        out.extend_from_slice(if cfg.allow_optimal_entities {
+            b"&LT"
+        } else {
+            b"&lt;"
+        });
+        start = matched.start() + 1;
     }
-    .replace_all_bytes(
-        &html,
-        &[match typ {
-            RcdataContentType::Textarea => {
-                if cfg.allow_optimal_entities {
-                    b"&LT/textarea".as_slice()
-                } else {
-                    b"&lt;/textarea".as_slice()
-                }
-            }
-            RcdataContentType::Title => {
-                if cfg.allow_optimal_entities {
-                    b"&LT/title".as_slice()
-                } else {
-                    b"&lt;/title".as_slice()
-                }
-            }
-        }],
-    );
-
-    out.extend_from_slice(&html);
+    out.extend_from_slice(&html[start..]);
 }

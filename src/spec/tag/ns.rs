@@ -2,4 +2,5 @@
 pub enum Namespace {
     Html,
     Svg,
+    MathMl,
 }

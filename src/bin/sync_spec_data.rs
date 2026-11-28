@@ -231,7 +231,6 @@ fn gen_codepoints_rs() -> String {
     let upper_alpha: CodePoints = (b'A'..=b'Z').into();
     let lower_alpha: CodePoints = (b'a'..=b'z').into();
     let alpha = upper_alpha | lower_alpha;
-    let alphanumeric = digit | alpha;
     let alphanumeric_or_equals = digit | alpha & b'=';
 
     let whitespace_or_slash = whitespace & b'/';
@@ -249,7 +248,6 @@ fn gen_codepoints_rs() -> String {
         .into();
     let attr_quote = double_quote | single_quote;
     let not_unquoted_attr_val_char = whitespace & b'>';
-    let tag_name_char = alphanumeric & b':' & b'-';
 
     let mut code = r"
 pub struct Lookup {
@@ -283,7 +281,6 @@ impl std::ops::Index<u8> for Lookup {
         ("SINGLE_QUOTE", single_quote),
         ("ATTR_QUOTE", attr_quote),
         ("NOT_UNQUOTED_ATTR_VAL_CHAR", not_unquoted_attr_val_char),
-        ("TAG_NAME_CHAR", tag_name_char),
     ] {
         write!(
             &mut code,

@@ -3,7 +3,10 @@
 //! This module focuses on stable `<head>` output for SEO, crawler, and social
 //! metadata. It intentionally stays narrower than a general DOM builder.
 
+use alloc::format;
 use alloc::string::String;
+#[cfg(not(feature = "perf-itoa"))]
+use alloc::string::ToString;
 #[cfg(not(feature = "perf-smallvec"))]
 use alloc::vec::Vec;
 use core::fmt;
@@ -223,6 +226,45 @@ impl HeadLocalization {
     }
 }
 
+/// A custom attribute name contains an HTML delimiter, whitespace or a control character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidAttributeName;
+
+impl fmt::Display for InvalidAttributeName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("invalid HTML attribute name")
+    }
+}
+
+impl core::error::Error for InvalidAttributeName {}
+
+fn set_attribute(
+    attrs: &mut HeadVec<(HeadString, HeadString), 4>,
+    name: impl Into<String>,
+    value: impl Into<String>,
+) -> Result<(), InvalidAttributeName> {
+    let name = into_head_string(name);
+    if name.is_empty()
+        || name.chars().any(|ch| {
+            ch.is_whitespace()
+                || ch.is_control()
+                || matches!(ch, '"' | '\'' | '<' | '>' | '/' | '=')
+        })
+    {
+        return Err(InvalidAttributeName);
+    }
+    let value = into_head_string(value);
+    if let Some((_, current)) = attrs
+        .iter_mut()
+        .find(|(key, _)| key.eq_ignore_ascii_case(&name))
+    {
+        *current = value;
+    } else {
+        attrs.push((name, value));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MetaTag {
     attrs: HeadVec<(HeadString, HeadString), 4>,
@@ -251,11 +293,27 @@ impl MetaTag {
             .attr("content", content)
     }
 
+    /// Sets or replaces an attribute in place. Invalid names are ignored.
+    /// Use [`Self::try_attr`] to report invalid names.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string(name), into_head_string(value)));
+        let _ = set_attribute(&mut self.attrs, name, value);
         self
+    }
+
+    /// Sets or replaces an attribute, matching its name ASCII case-insensitively.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
+    /// whitespace or a control character.
+    pub fn try_attr(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<Self, InvalidAttributeName> {
+        set_attribute(&mut self.attrs, name, value)?;
+        Ok(self)
     }
 
     fn write_to<W: fmt::Write>(&self, out: &mut W) -> fmt::Result {
@@ -279,31 +337,41 @@ impl LinkTag {
     }
 
     #[must_use]
-    pub fn rel(mut self, rel: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("rel"), into_head_string(rel)));
-        self
+    pub fn rel(self, rel: impl Into<String>) -> Self {
+        self.attr("rel", rel)
     }
 
     #[must_use]
-    pub fn href(mut self, href: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("href"), into_head_string(href)));
-        self
+    pub fn href(self, href: impl Into<String>) -> Self {
+        self.attr("href", href)
     }
 
     #[must_use]
-    pub fn hreflang(mut self, hreflang: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("hreflang"), into_head_string(hreflang)));
-        self
+    pub fn hreflang(self, hreflang: impl Into<String>) -> Self {
+        self.attr("hreflang", hreflang)
     }
 
+    /// Sets or replaces an attribute in place. Invalid names are ignored.
+    /// Use [`Self::try_attr`] to report invalid names.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string(name), into_head_string(value)));
+        let _ = set_attribute(&mut self.attrs, name, value);
         self
+    }
+
+    /// Sets or replaces an attribute, matching its name ASCII case-insensitively.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
+    /// whitespace or a control character.
+    pub fn try_attr(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<Self, InvalidAttributeName> {
+        set_attribute(&mut self.attrs, name, value)?;
+        Ok(self)
     }
 
     fn write_to<W: fmt::Write>(&self, out: &mut W) -> fmt::Result {
@@ -523,7 +591,7 @@ impl OpenGraphMedia {
         self
     }
 
-    fn write_to_without_alt<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
+    fn write_to<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
         if let Some(url) = &self.url {
             MetaTag::property_content(prefix, as_head_str(url)).write_to(out)?;
         }
@@ -541,19 +609,10 @@ impl OpenGraphMedia {
         if let Some(height) = self.height {
             write_meta_property_u32_suffix(out, prefix, ":height", height)?;
         }
-        Ok(())
-    }
-
-    fn write_alt<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
         if let Some(alt) = &self.alt {
             MetaTag::property_content(format!("{prefix}:alt"), as_head_str(alt)).write_to(out)?;
         }
         Ok(())
-    }
-
-    fn write_to<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
-        self.write_to_without_alt(out, prefix)?;
-        self.write_alt(out, prefix)
     }
 }
 
@@ -767,7 +826,7 @@ impl OpenGraph {
         }
 
         if let Some(image) = &self.image {
-            image.write_to_without_alt(out, "og:image")?;
+            image.write_to(out, "og:image")?;
         }
 
         for (property, value) in [
@@ -778,9 +837,6 @@ impl OpenGraph {
             if let Some(value) = value {
                 MetaTag::property_content(property, value).write_to(out)?;
             }
-        }
-        if let Some(image) = &self.image {
-            image.write_alt(out, "og:image")?;
         }
         if let Some(video) = &self.video {
             video.write_to(out, "og:video")?;
@@ -1641,7 +1697,46 @@ fn write_text<W: fmt::Write>(out: &mut W, value: &str) -> fmt::Result {
 }
 
 fn is_absolute_url(value: &str) -> bool {
-    value.starts_with("https://") || value.starts_with("http://")
+    let Some((scheme, rest)) = value.split_once("://") else {
+        return false;
+    };
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || value
+            .bytes()
+            .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'\\'))
+    {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    let port = if let Some(ipv6) = host_port.strip_prefix('[') {
+        let Some((addr, suffix)) = ipv6.split_once(']') else {
+            return false;
+        };
+        if addr.parse::<core::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        if suffix.is_empty() {
+            return true;
+        }
+        let Some(port) = suffix.strip_prefix(':') else {
+            return false;
+        };
+        Some(port)
+    } else {
+        let (host, port) = host_port
+            .split_once(':')
+            .map_or((host_port, None), |(h, p)| (h, Some(p)));
+        if host.is_empty() || host.contains(['[', ']', '<', '>', '^', '|']) {
+            return false;
+        }
+        port
+    };
+    port.is_none_or(|p| {
+        p.is_empty() || (p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u16>().is_ok())
+    })
 }
 
 fn push_robots_separator(out: &mut String, is_first: &mut bool) {

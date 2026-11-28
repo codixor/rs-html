@@ -1,9 +1,7 @@
-use crate::decode::html_entity::NAMED_ENTITIES;
-use crate::decode::html_entity::parse_html_entity;
+use crate::decode::html_entity::{MAX_NAMED_ENTITY_NAME_LEN, NAMED_ENTITIES, parse_html_entity};
 use aho_corasick::AhoCorasick;
 use aho_corasick::AhoCorasickBuilder;
 use aho_corasick::MatchKind;
-use memchr::memchr;
 use once_cell::sync::Lazy;
 
 static SHORTER_ENCODED_ENTITIES_ENCODED: &[&[u8]] = &[b"&nGt;", b"&nLt;"];
@@ -19,81 +17,32 @@ static SHORTER_ENCODED_ENTITIES_ENCODED_SEARCHER: Lazy<AhoCorasick> = Lazy::new(
         .unwrap()
 });
 
-enum EntityPrefixMatch {
-    Found(usize),
-    Partial(usize),
-}
-
-fn has_named_entity_prefix(prefix: &[u8]) -> bool {
-    let index = NAMED_ENTITIES.partition_point(|(name, _)| *name < prefix);
+fn could_continue_in_next_text_node(name: &[u8]) -> bool {
+    if matches!(name, b"" | b"#" | b"#x" | b"#X") {
+        return true;
+    }
+    if name.len() > MAX_NAMED_ENTITY_NAME_LEN || !name.iter().all(u8::is_ascii_alphanumeric) {
+        return false;
+    }
+    let idx = NAMED_ENTITIES.partition_point(|(candidate, _)| *candidate < name);
     NAMED_ENTITIES
-        .get(index)
-        .is_some_and(|(name, _)| name.starts_with(prefix))
+        .get(idx)
+        .is_some_and(|(candidate, _)| candidate.starts_with(name))
 }
 
-fn classify_entity_prefix(code: &[u8], in_attr_val: bool) -> EntityPrefixMatch {
-    if let Some((read_len, _)) = parse_html_entity(code, in_attr_val) {
-        return EntityPrefixMatch::Found(read_len);
-    }
-
-    if !code.starts_with(b"&") {
-        return EntityPrefixMatch::Partial(0);
-    }
-
-    if code.get(1) == Some(&b'#') {
-        let mut reached = 2;
-        if matches!(code.get(2), Some(b'x' | b'X')) {
-            reached = 3;
-            while matches!(
-                code.get(reached),
-                Some(b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
-            ) {
-                reached += 1;
-            }
-            return EntityPrefixMatch::Partial(reached);
-        }
-
-        while matches!(code.get(reached), Some(b'0'..=b'9')) {
-            reached += 1;
-        }
-        return EntityPrefixMatch::Partial(reached);
-    }
-
-    let mut reached = 1usize;
-    let mut index = 1usize;
-    while matches!(code.get(index), Some(byte) if byte.is_ascii_alphanumeric()) {
-        if has_named_entity_prefix(&code[1..=index]) {
-            reached = index + 1;
-            index += 1;
-        } else {
-            break;
+pub fn encode_entities(code: &[u8], in_attr_val: bool) -> Vec<u8> {
+    let mut res = Vec::with_capacity(code.len());
+    let mut start = 0;
+    for amp in memchr::memchr_iter(b'&', code) {
+        if parse_html_entity(&code[amp..], in_attr_val).is_some()
+            || (!in_attr_val && could_continue_in_next_text_node(&code[amp + 1..]))
+        {
+            res.extend_from_slice(&code[start..amp]);
+            res.extend_from_slice(b"&amp;");
+            start = amp + 1;
         }
     }
-    EntityPrefixMatch::Partial(reached)
-}
-
-pub fn encode_entities(
-    mut code: &[u8],
-    in_attr_val: bool,
-    _must_end_with_semicolon: bool,
-) -> Vec<u8> {
-    let mut res = Vec::<u8>::new();
-    while !code.is_empty() {
-        let (before, matched) = match memchr(b'&', code) {
-            None => (code.len(), false),
-            Some(n) => (n, true),
-        };
-        res.extend_from_slice(&code[..before]);
-        code = &code[before..];
-        if matched {
-            match classify_entity_prefix(code, in_attr_val) {
-                EntityPrefixMatch::Found(read_len) | EntityPrefixMatch::Partial(read_len) => {
-                    res.extend_from_slice(&code[..read_len]);
-                    code = &code[read_len..];
-                }
-            }
-        }
-    }
+    res.extend_from_slice(&code[start..]);
     SHORTER_ENCODED_ENTITIES_ENCODED_SEARCHER
         .replace_all_bytes(&res, SHORTER_ENCODED_ENTITIES_ENCODED)
 }

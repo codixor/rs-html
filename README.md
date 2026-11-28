@@ -279,7 +279,8 @@ separate entry points instead of a single catch-all encoder.
 
 - `encode_text` for text nodes
 - `encode_quoted_attribute` and `encode_unquoted_attribute` for attributes
-- `encode_script*` and `encode_style*` for raw element text
+- `encode_script_quoted_text` and `encode_style_quoted_text` serialize raw string values for either quote delimiter. Add the enclosing quotes in the surrounding JavaScript or CSS. CSS represents NUL as U+FFFD.
+- `encode_script` and `encode_style` protect HTML delimiters in existing language source. These source helpers preserve existing language escapes.
 - `encode_comment` for comment bodies
 - `decode_html_entities` for general entity decoding
 - `decode_html_entities_in_attribute` for attribute-aware decoding

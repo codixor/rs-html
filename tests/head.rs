@@ -62,10 +62,10 @@ fn renders_core_head_metadata_in_stable_order() {
             "<meta property=\"og:type\" content=\"product\">",
             "<meta property=\"og:url\" content=\"https://example.com/products/widget?ref=home&amp;lang=en\">",
             "<meta property=\"og:image\" content=\"https://cdn.example.com/widget.jpg?size=large&amp;v=1\">",
+            "<meta property=\"og:image:alt\" content=\"Widget &quot;hero&quot; image\">",
             "<meta property=\"og:description\" content=\"Best &quot;widget&quot; &amp; deals\">",
             "<meta property=\"og:locale\" content=\"en_US\">",
             "<meta property=\"og:site_name\" content=\"Example Store\">",
-            "<meta property=\"og:image:alt\" content=\"Widget &quot;hero&quot; image\">",
             "<meta property=\"og:locale:alternate\" content=\"ar_AE\">",
             "<meta name=\"twitter:card\" content=\"summary_large_image\">",
             "<meta name=\"twitter:site\" content=\"@example\">",
@@ -492,4 +492,129 @@ fn from_head_does_not_apply_new_defaults() {
         baseline_render,
         "from_head(seed).build() must equal the seed byte-for-byte"
     );
+}
+
+#[test]
+fn renders_numeric_robots_and_structured_media_with_head_alone() {
+    let html = HeadBuilder::new()
+        .robots(|r| r.max_snippet(-1))
+        .open_graph(|og| og.image("https://example.com/p.png").image_alt("portrait"))
+        .build()
+        .to_head_string();
+    assert!(html.contains("max-snippet:-1"));
+    assert!(html.contains(r#"<meta property="og:image:alt" content="portrait">"#));
+}
+
+#[test]
+fn canonical_and_alternate_urls_require_http_authorities() {
+    for valid in [
+        "HTTPS://example.com/",
+        "hTtP://user@example.test:8080/x#y",
+        "https://[::1]:123/",
+    ] {
+        assert!(
+            HeadBuilder::new()
+                .canonical(valid)
+                .alternate_locale("en", valid)
+                .build()
+                .validate()
+                .is_ok(),
+            "{valid}"
+        );
+    }
+    for invalid in [
+        "https://",
+        "https:///path",
+        "https://?q=1",
+        "https://u@:80",
+        "https://host:fish",
+        "http://[bad]/",
+        "http://host:65536",
+        "http://bad host",
+        "//host/",
+    ] {
+        assert!(
+            HeadBuilder::new()
+                .canonical(invalid)
+                .build()
+                .validate()
+                .is_err(),
+            "{invalid}"
+        );
+        assert!(
+            HeadBuilder::new()
+                .alternate_locale("en", invalid)
+                .build()
+                .validate()
+                .is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn head_setters_replace_matching_names_in_place() {
+    let link = LinkTag::new("icon", "old.ico")
+        .attr("HREF", "second.ico")
+        .href("new.ico")
+        .attr("REL", "preload")
+        .hreflang("en")
+        .hreflang("fr");
+    let meta = MetaTag::name_content("old", "first")
+        .attr("NAME", "new")
+        .try_attr("CONTENT", "last")
+        .unwrap();
+    let out = HeadBuilder::new()
+        .link(link)
+        .meta(meta)
+        .build()
+        .to_head_string();
+    assert!(out.contains(r#"<link rel="preload" href="new.ico" hreflang="fr">"#));
+    assert!(out.contains(r#"<meta name="new" content="last">"#));
+}
+
+#[test]
+fn custom_attribute_names_are_checked_before_rendering() {
+    for name in [
+        "",
+        "display mode",
+        "line\nbreak",
+        "no/yes",
+        "no=yes",
+        "q\"",
+        "q'",
+        "x<",
+        "x>",
+        "x\0",
+        "a\u{a0}b",
+    ] {
+        assert!(MetaTag::new().try_attr(name, "bad").is_err());
+        assert!(LinkTag::default().try_attr(name, "bad").is_err());
+        let out = HeadBuilder::new()
+            .meta(MetaTag::new().attr(name, "bad").attr("data-good", "ok"))
+            .link(LinkTag::default().attr(name, "bad").attr("data-good", "ok"))
+            .build()
+            .to_head_string();
+        assert!(out.contains(r#"<meta data-good="ok">"#));
+        assert!(out.contains(r#"<link data-good="ok">"#));
+    }
+}
+
+#[test]
+fn structured_image_properties_precede_the_next_root_property() {
+    let out = HeadBuilder::new()
+        .open_graph(|og| {
+            og.image("picture.png")
+                .image_alt("portrait")
+                .description("excerpt")
+                .site_name("site")
+                .locale("en_US")
+        })
+        .build()
+        .to_head_string();
+    assert!(out.contains(concat!(
+        r#"<meta property="og:image" content="picture.png">"#,
+        r#"<meta property="og:image:alt" content="portrait">"#,
+        r#"<meta property="og:description" content="excerpt">"#
+    )));
 }

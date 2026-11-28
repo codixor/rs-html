@@ -1,6 +1,5 @@
 use crate::ast::NodeData;
 use crate::entity::decode::decode_entities;
-use crate::minify::r#gen::codepoints::TAG_NAME_CHAR;
 use crate::parse::Code;
 use crate::parse::bang::parse_bang;
 use crate::parse::comment::parse_comment;
@@ -97,10 +96,10 @@ fn build_content_type_matcher(
     let mut patterns = Vec::<Vec<u8>>::new();
     let mut types = Vec::<ContentType>::new();
 
-    // Only when the character after a `<` is TAG_NAME_CHAR is the `<` is an opening tag.
+    // Only when an ASCII letter follows `<` does an opening tag begin.
     // Otherwise, the `<` is interpreted literally as part of text.
     for c in 0u8..128u8 {
-        if TAG_NAME_CHAR[c] {
+        if c.is_ascii_alphabetic() {
             patterns.push(vec![b'<', c]);
             types.push(ContentType::OpeningTag);
         };
@@ -210,25 +209,30 @@ pub fn parse_content(
             let name = peek_tag_name(code);
             if typ == OpeningTag {
                 debug_assert_ne!(name.len(), 0);
-                if can_omit_as_before(parent, &name) {
+                if ns == Namespace::Html && can_omit_as_before(parent, &name) {
                     // The upcoming opening tag implicitly closes the current element e.g. `<tr><td>(current position)<td>`.
                     typ = OmittedClosingTag;
                 };
             } else if name.is_empty() {
                 // Malformed code, drop until and including next `>`.
                 typ = MalformedLeftChevronSlash;
-            } else if grandparent == name.as_slice() && can_omit_as_last_node(grandparent, parent) {
+            } else if ns == Namespace::Html
+                && grandparent == name.as_slice()
+                && can_omit_as_last_node(grandparent, parent)
+            {
                 // The upcoming closing tag implicitly closes the current element e.g. `<tr><td>(current position)</tr>`.
                 // This DOESN'T handle when grandparent doesn't exist (represented by an empty slice). However, in that case it's irrelevant, as it would mean we would be at EOF, and our parser simply auto-closes everything anyway. (Normally we'd have to determine if `<p>Hello` is an error or allowed.)
                 typ = OmittedClosingTag;
-            } else if VOID_TAGS.contains(name.as_slice()) {
+            } else if ns == Namespace::Html && VOID_TAGS.contains(name.as_slice()) {
                 // Closing tag for void element, drop.
                 typ = IgnoredTag;
             } else if parent.is_empty() || parent != name.as_slice() {
                 // Closing tag mismatch, drop.
                 typ = IgnoredTag;
             };
-            typ = maybe_ignore_html_head_body(code, typ, parent, &name);
+            if ns == Namespace::Html {
+                typ = maybe_ignore_html_head_body(code, typ, parent, &name);
+            }
         };
         match typ {
             Text => break,

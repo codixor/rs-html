@@ -9,7 +9,6 @@ use crate::minify::css::minify_css;
 use crate::minify::doctype::minify_doctype;
 use crate::minify::element::minify_element;
 use crate::minify::error::MinifyReport;
-use crate::minify::r#gen::codepoints::TAG_NAME_CHAR;
 use crate::minify::instruction::minify_instruction;
 use crate::minify::js::TopLevelMode;
 use crate::minify::js::minify_js;
@@ -29,10 +28,10 @@ fn build_optimal_chevron_replacer() -> Replacer {
     let mut patterns = Vec::<Vec<u8>>::new();
     let mut replacements = Vec::<Vec<u8>>::new();
 
-    // Replace all `<` with a `&LT` if it's followed by a TAG_NAME_CHAR, `/`, `!`, or `?`.
+    // Replace all `<` with a `&LT` if it's followed by an ASCII letter, `/`, `!`, or `?`.
     for c in 0u8..128u8 {
         // TODO Create single lookup.
-        if TAG_NAME_CHAR[c] || c == b'/' || c == b'!' || c == b'?' {
+        if c.is_ascii_alphabetic() || c == b'/' || c == b'!' || c == b'?' {
             patterns.push(vec![b'<', c]);
             replacements.push(vec![b'&', b'L', b'T', c]);
         };
@@ -57,6 +56,60 @@ fn build_whatwg_chevron_replacer() -> Replacer {
 static OPTIMAL_CHEVRON_REPLACER: Lazy<Replacer> = Lazy::new(|| build_optimal_chevron_replacer());
 static WHATWG_CHEVRON_REPLACER: Lazy<Replacer> = Lazy::new(|| build_whatwg_chevron_replacer());
 
+// Unknown elements (including custom elements) may participate in inline layout.
+fn inline_boundary(node: &NodeData) -> Option<bool> {
+    match node {
+        NodeData::Element { name, .. } => Some(!matches!(
+            name.as_slice(),
+            b"address"
+                | b"article"
+                | b"aside"
+                | b"blockquote"
+                | b"body"
+                | b"br"
+                | b"caption"
+                | b"dd"
+                | b"details"
+                | b"dialog"
+                | b"div"
+                | b"dl"
+                | b"dt"
+                | b"fieldset"
+                | b"figcaption"
+                | b"figure"
+                | b"footer"
+                | b"form"
+                | b"h1"
+                | b"h2"
+                | b"h3"
+                | b"h4"
+                | b"h5"
+                | b"h6"
+                | b"header"
+                | b"hgroup"
+                | b"hr"
+                | b"li"
+                | b"main"
+                | b"menu"
+                | b"nav"
+                | b"ol"
+                | b"p"
+                | b"pre"
+                | b"section"
+                | b"table"
+                | b"tbody"
+                | b"td"
+                | b"tfoot"
+                | b"th"
+                | b"thead"
+                | b"tr"
+                | b"ul"
+        )),
+        NodeData::Text { .. } | NodeData::Opaque { .. } => Some(true),
+        _ => None,
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 pub fn minify_content(
     cfg: &Cfg,
@@ -80,7 +133,7 @@ pub fn minify_content(
     let mut index_of_last_text_or_elem: isize = -1;
     for i in 0..nodes.len() {
         let (previous_nodes, next_nodes) = nodes.split_at_mut(i);
-        let n = &mut next_nodes[0];
+        let (n, following) = next_nodes.split_first_mut().unwrap();
         match n {
             NodeData::Element { name, .. } => {
                 if index_of_last_nonempty_text_or_elem > -1 {
@@ -108,7 +161,12 @@ pub fn minify_content(
                 // Our parser is guaranteed to output contiguous text as a single node,
                 // so the adjacent nodes to a text node (not counting comments/bangs/etc.) should be elements.
                 // TODO debug_assert this and add tests.
-                if destroy_whole && is_all_whitespace(value) {
+                if destroy_whole
+                    && is_all_whitespace(value)
+                    && !(ns == Namespace::Html
+                        && previous_nodes.iter().rev().find_map(inline_boundary) == Some(true)
+                        && following.iter().find_map(inline_boundary) == Some(true))
+                {
                     value.clear();
                 } else if collapse {
                     collapse_whitespace(value);
@@ -170,7 +228,7 @@ pub fn minify_content(
                 }
             },
             NodeData::Text { value } => {
-                let min = encode_entities(&value, false, !cfg.allow_optimal_entities);
+                let min = encode_entities(&value, false);
                 let min = if cfg.allow_optimal_entities {
                     OPTIMAL_CHEVRON_REPLACER.replace_all(&min)
                 } else {
