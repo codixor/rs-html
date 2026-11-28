@@ -50,9 +50,51 @@ fn quoted_helpers_serialize_raw_javascript_and_css_values() {
         decode_style_double_quoted_text(&encode_style_double_quoted_text(raw)),
         raw
     );
+    assert_eq!(
+        decode_script_quoted_text(r"<\/ScRiPt><\!--"),
+        "</ScRiPt><!--"
+    );
+    assert_eq!(decode_style_quoted_text(r"<\/StYlE>"), "</StYlE>");
+    assert_eq!(decode_style_quoted_text(r"<\/path<\!"), r"<\/path<\!");
     assert_eq!(encode_style_quoted_text("\0"), "\u{fffd}");
     assert_eq!(
         decode_script_quoted_text(&encode_script_quoted_text("\0\u{2028}\u{2029}")),
         "\0\u{2028}\u{2029}"
     );
+}
+
+#[test]
+fn quoted_output_adapters_emit_identical_values() {
+    use rs_html::{
+        decode_style_single_quoted_text_to_string, decode_style_single_quoted_text_to_vec,
+        encode_script_double_quoted_text_to_string, encode_script_double_quoted_text_to_vec,
+    };
+    let raw = "\\\"'\n<";
+    let js = r#"\\\"'\n\x3c"#;
+    let css = r#"\\"\'\a \3c "#;
+    assert_eq!(
+        encode_script_double_quoted_text_to_string(raw, &mut String::from("prefix")),
+        js
+    );
+    assert_eq!(
+        encode_script_double_quoted_text_to_vec(raw, &mut vec![1]),
+        js.as_bytes()
+    );
+    assert_eq!(
+        decode_style_single_quoted_text_to_string(css, &mut String::from("prefix")),
+        raw
+    );
+    assert_eq!(
+        decode_style_single_quoted_text_to_vec(css, &mut vec![1]),
+        raw.as_bytes()
+    );
+    #[cfg(feature = "std")]
+    {
+        let mut bytes = Vec::new();
+        rs_html::encode_script_double_quoted_text_to_writer(raw, &mut bytes).unwrap();
+        assert_eq!(bytes, js.as_bytes());
+        bytes.clear();
+        rs_html::decode_style_single_quoted_text_to_writer(css, &mut bytes).unwrap();
+        assert_eq!(bytes, raw.as_bytes());
+    }
 }

@@ -35,13 +35,16 @@ pub(crate) enum Quotes {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct QuotedText(pub(crate) Language, pub(crate) Quotes);
+pub(crate) struct QuotedText {
+    pub(crate) language: Language,
+    pub(crate) quotes: Quotes,
+}
 
 type Replacement = (usize, usize, &'static str);
 
 impl QuotedText {
     fn escapes(self) -> &'static [(&'static str, &'static str)] {
-        match self.0 {
+        match self.language {
             Language::JavaScript => SCRIPT_ESCAPES,
             Language::Css => STYLE_ESCAPES,
         }
@@ -51,9 +54,9 @@ impl QuotedText {
         text.char_indices().filter_map(move |(offset, ch)| {
             let raw = &text[offset..offset + ch.len_utf8()];
             let replacement = match ch {
-                '\'' if self.1 != Quotes::Double => r"\'",
-                '"' if self.1 != Quotes::Single => r#"\""#,
-                '\0' if self.0 == Language::Css => "\u{fffd}",
+                '\'' if self.quotes != Quotes::Double => r"\'",
+                '"' if self.quotes != Quotes::Single => r#"\""#,
+                '\0' if self.language == Language::Css => "\u{fffd}",
                 '\\' | '<' | '\n' | '\r' | '\0' | '\x0c' | '\u{2028}' | '\u{2029}' => {
                     self.escapes().iter().find(|(key, _)| *key == raw)?.1
                 }
@@ -61,6 +64,17 @@ impl QuotedText {
             };
             Some((offset, offset + ch.len_utf8(), replacement))
         })
+    }
+
+    fn legacy_end_tag(self, suffix: &[u8]) -> bool {
+        let name: &[u8] = match self.language {
+            Language::JavaScript => b"script",
+            Language::Css => b"style",
+        };
+        suffix
+            .get(..name.len())
+            .is_some_and(|s| s.eq_ignore_ascii_case(name))
+            && matches!(suffix.get(name.len()), Some(b'>' | b'/' | 9..=13 | 28..=32))
     }
 
     pub(crate) fn decode(self, text: &str) -> impl Iterator<Item = Replacement> {
@@ -71,11 +85,18 @@ impl QuotedText {
             }
             let suffix = &text[offset..];
             let (raw, encoded) = match suffix.as_bytes().get(1) {
-                Some(b'\'') if self.1 != Quotes::Double => ("'", r"\'"),
-                Some(b'"') if self.1 != Quotes::Single => ("\"", r#"\""#),
+                Some(b'\'') if self.quotes != Quotes::Double => ("'", r"\'"),
+                Some(b'"') if self.quotes != Quotes::Single => ("\"", r#"\""#),
                 // Also accept the raw-text delimiters produced in earlier versions.
-                Some(b'/') if text[..offset].ends_with('<') => ("/", r"\/"),
-                Some(b'!') if text[..offset].ends_with('<') => ("!", r"\!"),
+                Some(b'/')
+                    if text[..offset].ends_with('<')
+                        && self.legacy_end_tag(&suffix.as_bytes()[2..]) =>
+                {
+                    ("/", r"\/")
+                }
+                Some(b'!') if text[..offset].ends_with('<') && suffix.starts_with(r"\!--") => {
+                    ("!", r"\!")
+                }
                 _ => *self
                     .escapes()
                     .iter()
@@ -120,17 +141,25 @@ macro_rules! quoted_helpers {
         pub fn $name<S: ?Sized + AsRef<str>>(text: &S) -> Cow<'_, str> {
             use crate::quoted::{Language, QuotedText, Quotes};
             let text = text.as_ref();
-            let replacements = QuotedText(Language::$language, Quotes::$quotes).$operation(text);
+            let codec = QuotedText {
+                language: Language::$language,
+                quotes: Quotes::$quotes,
+            };
+            let replacements = codec.$operation(text);
             crate::quoted::collect(text, replacements)
         }
 
         #[doc = $doc]
         /// Appends to the buffer and returns the appended slice.
         pub fn $string<S: AsRef<str>>(text: S, output: &mut String) -> &str {
-            let start = output.len();
             use crate::quoted::{Language, QuotedText, Quotes};
+            let start = output.len();
             let text = text.as_ref();
-            let replacements = QuotedText(Language::$language, Quotes::$quotes).$operation(text);
+            let codec = QuotedText {
+                language: Language::$language,
+                quotes: Quotes::$quotes,
+            };
+            let replacements = codec.$operation(text);
             output.extend(crate::quoted::chunks(text, replacements));
             &output[start..]
         }
@@ -138,10 +167,14 @@ macro_rules! quoted_helpers {
         #[doc = $doc]
         /// Appends UTF-8 to the buffer and returns the appended bytes.
         pub fn $vec<S: AsRef<str>>(text: S, output: &mut Vec<u8>) -> &[u8] {
-            let start = output.len();
             use crate::quoted::{Language, QuotedText, Quotes};
+            let start = output.len();
             let text = text.as_ref();
-            let replacements = QuotedText(Language::$language, Quotes::$quotes).$operation(text);
+            let codec = QuotedText {
+                language: Language::$language,
+                quotes: Quotes::$quotes,
+            };
+            let replacements = codec.$operation(text);
             for part in crate::quoted::chunks(text, replacements) {
                 output.extend_from_slice(part.as_bytes());
             }
@@ -158,7 +191,11 @@ macro_rules! quoted_helpers {
         pub fn $writer<S: AsRef<str>, W: Write>(text: S, output: &mut W) -> Result<(), io::Error> {
             use crate::quoted::{Language, QuotedText, Quotes};
             let text = text.as_ref();
-            let replacements = QuotedText(Language::$language, Quotes::$quotes).$operation(text);
+            let codec = QuotedText {
+                language: Language::$language,
+                quotes: Quotes::$quotes,
+            };
+            let replacements = codec.$operation(text);
             crate::quoted::chunks(text, replacements)
                 .try_for_each(|part| output.write_all(part.as_bytes()))
         }

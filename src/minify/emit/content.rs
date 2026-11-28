@@ -59,6 +59,21 @@ static WHATWG_CHEVRON_REPLACER: Lazy<Replacer> = Lazy::new(|| build_whatwg_chevr
 // Unknown elements (including custom elements) may participate in inline layout.
 fn inline_boundary(node: &NodeData) -> Option<bool> {
     match node {
+        NodeData::Element { name, .. }
+            if matches!(
+                name.as_slice(),
+                b"head"
+                    | b"script"
+                    | b"style"
+                    | b"link"
+                    | b"meta"
+                    | b"title"
+                    | b"base"
+                    | b"template"
+            ) =>
+        {
+            None
+        }
         NodeData::Element { name, .. } => Some(!matches!(
             name.as_slice(),
             b"address"
@@ -105,8 +120,34 @@ fn inline_boundary(node: &NodeData) -> Option<bool> {
                 | b"tr"
                 | b"ul"
         )),
-        NodeData::Text { .. } | NodeData::Opaque { .. } => Some(true),
+        NodeData::Text { value } if !is_all_whitespace(value) => Some(true),
+        NodeData::Opaque { .. } => Some(true),
         _ => None,
+    }
+}
+
+// Visit each run of whitespace and non-rendering nodes once. A missing
+// boundary at either end of the parent behaves like a block boundary.
+fn trim_layout_whitespace(nodes: &mut [NodeData]) {
+    let mut start = 0;
+    let mut previous_inline = false;
+    for end in 0..=nodes.len() {
+        let next_inline = match nodes.get(end) {
+            None => false,
+            Some(node) => match inline_boundary(node) {
+                Some(inline) => inline,
+                None => continue,
+            },
+        };
+        if !(previous_inline && next_inline) {
+            for node in &mut nodes[start..end] {
+                if let NodeData::Text { value } = node {
+                    value.clear();
+                }
+            }
+        }
+        start = end + 1;
+        previous_inline = next_inline;
     }
 }
 
@@ -127,13 +168,17 @@ pub fn minify_content(
         trim,
     } = get_whitespace_minification_for_tag(ns, parent, descendant_of_pre);
 
+    if destroy_whole && ns == Namespace::Html {
+        trim_layout_whitespace(&mut nodes);
+    }
+
     // TODO Document or fix: even though bangs/comments/etc. don't affect layout, we don't collapse/destroy-whole/trim combined text nodes across bangs/comments/etc., as that's too complex and is ambiguous about which nodes should whitespace be deleted from.
     let mut found_first_text_or_elem = false;
     let mut index_of_last_nonempty_text_or_elem: isize = -1;
     let mut index_of_last_text_or_elem: isize = -1;
     for i in 0..nodes.len() {
         let (previous_nodes, next_nodes) = nodes.split_at_mut(i);
-        let (n, following) = next_nodes.split_first_mut().unwrap();
+        let n = &mut next_nodes[0];
         match n {
             NodeData::Element { name, .. } => {
                 if index_of_last_nonempty_text_or_elem > -1 {
@@ -161,12 +206,7 @@ pub fn minify_content(
                 // Our parser is guaranteed to output contiguous text as a single node,
                 // so the adjacent nodes to a text node (not counting comments/bangs/etc.) should be elements.
                 // TODO debug_assert this and add tests.
-                if destroy_whole
-                    && is_all_whitespace(value)
-                    && !(ns == Namespace::Html
-                        && previous_nodes.iter().rev().find_map(inline_boundary) == Some(true)
-                        && following.iter().find_map(inline_boundary) == Some(true))
-                {
+                if destroy_whole && ns != Namespace::Html && is_all_whitespace(value) {
                     value.clear();
                 } else if collapse {
                     collapse_whitespace(value);

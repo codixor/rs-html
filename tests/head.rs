@@ -355,8 +355,8 @@ fn localization_helper_applies_single_locale_and_alternates() {
             "<link rel=\"alternate\" href=\"https://example.com/products/widget\" hreflang=\"x-default\">",
             "<meta property=\"og:type\" content=\"product\">",
             "<meta property=\"og:image\" content=\"https://cdn.example.com/widget.jpg\">",
-            "<meta property=\"og:locale\" content=\"fr_FR\">",
             "<meta property=\"og:image:alt\" content=\"Image principale du produit\">",
+            "<meta property=\"og:locale\" content=\"fr_FR\">",
             "</head>",
         )
     );
