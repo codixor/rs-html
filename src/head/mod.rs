@@ -1707,36 +1707,8 @@ fn is_absolute_url(value: &str) -> bool {
     {
         return false;
     }
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    let host_port = authority
-        .rsplit_once('@')
-        .map_or(authority, |(_, host)| host);
-    let port = if let Some(ipv6) = host_port.strip_prefix('[') {
-        let Some((addr, suffix)) = ipv6.split_once(']') else {
-            return false;
-        };
-        if addr.parse::<core::net::Ipv6Addr>().is_err() {
-            return false;
-        }
-        if suffix.is_empty() {
-            return true;
-        }
-        let Some(port) = suffix.strip_prefix(':') else {
-            return false;
-        };
-        Some(port)
-    } else {
-        let (host, port) = host_port
-            .split_once(':')
-            .map_or((host_port, None), |(h, p)| (h, Some(p)));
-        if host.is_empty() || host.contains(['[', ']', '<', '>', '^', '|']) {
-            return false;
-        }
-        port
-    };
-    port.is_none_or(|p| {
-        p.is_empty() || (p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u16>().is_ok())
-    })
+    // An extra slash would let the URL parser recover a host from the path.
+    !rest.starts_with(['/', '?', '#']) && url::Url::parse(value).is_ok_and(|url| url.has_host())
 }
 
 fn push_robots_separator(out: &mut String, is_first: &mut bool) {

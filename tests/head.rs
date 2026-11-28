@@ -509,6 +509,7 @@ fn renders_numeric_robots_and_structured_media_with_head_alone() {
 fn canonical_and_alternate_urls_require_http_authorities() {
     for valid in [
         "HTTPS://example.com/",
+        "https://%65xample.test/",
         "hTtP://user@example.test:8080/x#y",
         "https://[::1]:123/",
     ] {
@@ -531,6 +532,10 @@ fn canonical_and_alternate_urls_require_http_authorities() {
         "http://[bad]/",
         "http://host:65536",
         "http://bad host",
+        "https://%host/",
+        "https://256.1.1.1/",
+        "https://%20/",
+        "https://%2fexample.test/",
         "//host/",
     ] {
         assert!(
