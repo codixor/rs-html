@@ -131,11 +131,14 @@ pub enum HeadValidationError {
     OpenGraphLocaleAlternateWithoutLocale,
     TwitterPlayerWithoutPlayerCard,
     TwitterAppWithoutAppCard,
+    /// A meta or link tag was given an invalid custom attribute name.
+    InvalidAttributeName,
 }
 
 impl fmt::Display for HeadValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidAttributeName => InvalidAttributeName.fmt(f),
             Self::RelativeCanonicalUrl { url } => write!(
                 f,
                 "canonical URL must be absolute (http/https), got `{}`",
@@ -226,7 +229,7 @@ impl HeadLocalization {
     }
 }
 
-/// A custom attribute name contains an HTML delimiter, whitespace or a control character.
+/// A custom HTML attribute name is empty or contains a disallowed character.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidAttributeName;
 
@@ -249,6 +252,9 @@ fn set_attribute(
             ch.is_whitespace()
                 || ch.is_control()
                 || matches!(ch, '"' | '\'' | '<' | '>' | '/' | '=')
+                // Unicode noncharacters are FDD0..=FDEF and the last two code points of each plane.
+                || matches!(ch, '\u{fdd0}'..='\u{fdef}')
+                || (u32::from(ch) & 0xffff) >= 0xfffe
         })
     {
         return Err(InvalidAttributeName);
@@ -268,6 +274,7 @@ fn set_attribute(
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MetaTag {
     attrs: HeadVec<(HeadString, HeadString), 4>,
+    has_invalid_attribute_name: bool,
 }
 
 impl MetaTag {
@@ -293,11 +300,11 @@ impl MetaTag {
             .attr("content", content)
     }
 
-    /// Sets or replaces an attribute in place. Invalid names are ignored.
-    /// Use [`Self::try_attr`] to report invalid names.
+    /// Sets or replaces an attribute in place. Rendering omits invalid names and
+    /// [`Head::validate`] reports them. Use [`Self::try_attr`] for an immediate error.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        let _ = set_attribute(&mut self.attrs, name, value);
+        self.has_invalid_attribute_name |= set_attribute(&mut self.attrs, name, value).is_err();
         self
     }
 
@@ -306,7 +313,7 @@ impl MetaTag {
     /// # Errors
     ///
     /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
-    /// whitespace or a control character.
+    /// whitespace, a control character or a Unicode noncharacter.
     pub fn try_attr(
         mut self,
         name: impl Into<String>,
@@ -328,6 +335,7 @@ impl MetaTag {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LinkTag {
     attrs: HeadVec<(HeadString, HeadString), 4>,
+    has_invalid_attribute_name: bool,
 }
 
 impl LinkTag {
@@ -351,11 +359,11 @@ impl LinkTag {
         self.attr("hreflang", hreflang)
     }
 
-    /// Sets or replaces an attribute in place. Invalid names are ignored.
-    /// Use [`Self::try_attr`] to report invalid names.
+    /// Sets or replaces an attribute in place. Rendering omits invalid names and
+    /// [`Head::validate`] reports them. Use [`Self::try_attr`] for an immediate error.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        let _ = set_attribute(&mut self.attrs, name, value);
+        self.has_invalid_attribute_name |= set_attribute(&mut self.attrs, name, value).is_err();
         self
     }
 
@@ -364,7 +372,7 @@ impl LinkTag {
     /// # Errors
     ///
     /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
-    /// whitespace or a control character.
+    /// whitespace, a control character or a Unicode noncharacter.
     pub fn try_attr(
         mut self,
         name: impl Into<String>,
@@ -1243,10 +1251,11 @@ impl Head {
     /// - Open Graph structured image alt text is not emitted without an image
     /// - Open Graph locale alternates do not exist without a primary locale
     /// - Twitter player/app metadata matches the selected card kind
+    /// - custom meta and link attribute names are valid
     ///
     /// # Errors
     ///
-    /// Returns the first invalid combination encountered.
+    /// Returns the first validation error encountered.
     pub fn validate(&self) -> Result<(), HeadValidationError> {
         if let Some(canonical) = &self.canonical
             && !is_absolute_url(as_head_str(canonical))
@@ -1285,6 +1294,18 @@ impl Head {
             if card.app.is_some() && card.card != Some(TwitterCardKind::App) {
                 return Err(HeadValidationError::TwitterAppWithoutAppCard);
             }
+        }
+
+        if self
+            .meta_tags
+            .iter()
+            .any(|tag| tag.has_invalid_attribute_name)
+            || self
+                .link_tags
+                .iter()
+                .any(|tag| tag.has_invalid_attribute_name)
+        {
+            return Err(HeadValidationError::InvalidAttributeName);
         }
 
         Ok(())
@@ -1673,12 +1694,12 @@ impl HeadBuilder {
         self.head
     }
 
-    /// Builds the head and validates the common SEO/social combinations that
-    /// are easy to misassemble.
+    /// Builds the head and checks custom attribute names and SEO/social metadata
+    /// with [`Head::validate`].
     ///
     /// # Errors
     ///
-    /// Returns the first invalid combination detected.
+    /// Returns the first validation error encountered.
     pub fn build_validated(self) -> Result<Head, HeadValidationError> {
         let head = self.build();
         head.validate()?;

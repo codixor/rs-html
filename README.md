@@ -102,6 +102,8 @@ for the easy-to-misassemble cases:
 - canonical and `hreflang` alternate URLs must be absolute `http`/`https` URLs
 - `twitter:player` / `twitter:app` metadata must match the selected card type
 - `og:image:alt` is rejected unless an `og:image` URL is present
+- invalid names passed to `MetaTag::attr` or `LinkTag::attr` return
+  `HeadValidationError::InvalidAttributeName` at validation time
 
 The head API also has a plain-data localization helper so multi-locale heads do
 not turn into repetitive manual wiring:

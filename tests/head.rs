@@ -567,32 +567,72 @@ fn head_setters_replace_matching_names_in_place() {
         .hreflang("fr");
     let meta = MetaTag::name_content("old", "first")
         .attr("NAME", "new")
+        .attr("data-état", "ok")
         .try_attr("CONTENT", "last")
         .unwrap();
     let out = HeadBuilder::new()
         .link(link)
         .meta(meta)
-        .build()
+        .build_validated()
+        .unwrap()
         .to_head_string();
     assert!(out.contains(r#"<link rel="preload" href="new.ico" hreflang="fr">"#));
-    assert!(out.contains(r#"<meta name="new" content="last">"#));
+    assert!(out.contains(r#"<meta name="new" content="last" data-état="ok">"#));
+}
+
+const INVALID_ATTRIBUTE_NAMES: &[&str] = &[
+    "",
+    "display mode",
+    "line\nbreak",
+    "no/yes",
+    "no=yes",
+    "q\"",
+    "q'",
+    "x<",
+    "x>",
+    "x\0",
+    "a\u{a0}b",
+    "a\u{fdd0}",
+    "a\u{fdef}",
+    "a\u{fffe}",
+    "a\u{1ffff}",
+    "a\u{10ffff}",
+];
+
+#[test]
+fn build_validated_rejects_invalid_meta_attribute_names() {
+    for &name in INVALID_ATTRIBUTE_NAMES {
+        let tag = MetaTag::name_content("description", "text")
+            .attr(name, "")
+            .try_attr("data-good", "ok")
+            .unwrap();
+        let result = HeadBuilder::new().meta(tag).build_validated();
+        assert_eq!(
+            result,
+            Err(HeadValidationError::InvalidAttributeName),
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
+fn build_validated_rejects_invalid_link_attribute_names() {
+    for &name in INVALID_ATTRIBUTE_NAMES {
+        let tag = LinkTag::new("icon", "/icon")
+            .attr(name, "value")
+            .href("/new");
+        let result = HeadBuilder::new().link(tag).build_validated();
+        assert_eq!(
+            result,
+            Err(HeadValidationError::InvalidAttributeName),
+            "{name:?}"
+        );
+    }
 }
 
 #[test]
 fn custom_attribute_names_are_checked_before_rendering() {
-    for name in [
-        "",
-        "display mode",
-        "line\nbreak",
-        "no/yes",
-        "no=yes",
-        "q\"",
-        "q'",
-        "x<",
-        "x>",
-        "x\0",
-        "a\u{a0}b",
-    ] {
+    for &name in INVALID_ATTRIBUTE_NAMES {
         assert!(MetaTag::new().try_attr(name, "bad").is_err());
         assert!(LinkTag::default().try_attr(name, "bad").is_err());
         let out = HeadBuilder::new()
