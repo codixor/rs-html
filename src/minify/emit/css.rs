@@ -1,16 +1,12 @@
-use crate::cfg::Cfg;
+use crate::minify::Minifier;
 use crate::minify::error::{MinifyReport, MinifyWarning};
 use crate::whitespace::trimmed;
-use rs_stylis::{
-    MinifyOptions as CssMinifyOptions, ParserOptions as CssParserOptions,
-    PrinterOptions as CssPrinterOptions, StyleSheet,
-};
+use rs_stylis::{ParserOptions as CssParserOptions, StyleSheet};
 use std::str::from_utf8;
 
-pub fn minify_css(cfg: &Cfg, report: &mut MinifyReport, out: &mut Vec<u8>, code: &[u8]) {
+pub fn minify_css(minifier: &Minifier, report: &mut MinifyReport, out: &mut Vec<u8>, code: &[u8]) {
+    let cfg = &minifier.cfg;
     if cfg.minify_css {
-        let mut popt = CssPrinterOptions::default();
-        popt.minify = true;
         let Ok(source) = from_utf8(code) else {
             report.push_warning(MinifyWarning::InlineCssInvalidUtf8);
             out.extend_from_slice(trimmed(code));
@@ -18,8 +14,8 @@ pub fn minify_css(cfg: &Cfg, report: &mut MinifyReport, out: &mut Vec<u8>, code:
         };
 
         let result = match StyleSheet::parse(source, CssParserOptions::default()) {
-            Ok(mut sty) => match sty.minify(CssMinifyOptions::default()) {
-                Ok(()) => match sty.to_css(popt) {
+            Ok(mut sty) => match sty.minify(minifier.css_minify_options()) {
+                Ok(()) => match sty.to_css(minifier.css_printer_options()) {
                     Ok(out) => Some(out.code),
                     Err(err) => {
                         report.push_warning(MinifyWarning::InlineCssPrint {
@@ -44,7 +40,7 @@ pub fn minify_css(cfg: &Cfg, report: &mut MinifyReport, out: &mut Vec<u8>, code:
         };
 
         if let Some(min) = result
-            && min.len() < code.len()
+            && (minifier.css_targets.browsers.is_some() || min.len() < code.len())
             && !min
                 .as_bytes()
                 .windows(7)

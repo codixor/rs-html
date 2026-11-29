@@ -57,9 +57,32 @@ pub(crate) mod parse;
 pub(crate) mod rcdata;
 pub(crate) mod tag;
 
+pub use rs_stylis::Browsers as CssBrowsers;
+use rs_stylis::{Features, Targets};
+
 pub use cfg::Cfg;
 pub use cfg::Cfg as Config;
 pub use error::{MinifyOutput, MinifyReport, MinifyWarning};
+
+/// Reusable HTML minifier configured for a set of CSS browser targets.
+#[derive(Clone)]
+pub struct Minifier {
+    cfg: Cfg,
+    css_targets: Targets,
+}
+
+impl Cfg {
+    /// Configures the minimum browser versions for inline CSS. Each version is
+    /// encoded as `(major << 16) | (minor << 8) | patch`. Enable `minify_css`
+    /// to apply these targets to style blocks and style attributes.
+    #[must_use]
+    pub fn with_css_targets(self, browsers: CssBrowsers) -> Minifier {
+        Minifier {
+            cfg: self,
+            css_targets: browsers.into(),
+        }
+    }
+}
 
 /// Fluent builder for HTML minification.
 #[derive(Clone, Default)]
@@ -179,6 +202,13 @@ impl Builder {
         self.cfg
     }
 
+    /// Builds a reusable minifier with the browser versions described by
+    /// [`Cfg::with_css_targets`].
+    #[must_use]
+    pub fn build_with_css_targets(self, browsers: CssBrowsers) -> Minifier {
+        self.cfg.with_css_targets(browsers)
+    }
+
     #[must_use]
     pub fn config(&self) -> &Cfg {
         &self.cfg
@@ -211,31 +241,76 @@ pub fn minify(src: &[u8], cfg: &Cfg) -> Vec<u8> {
 /// non-fatal warnings.
 #[must_use]
 pub fn minify_with_report(src: &[u8], cfg: &Cfg) -> MinifyOutput {
-    let mut code = Code::new_with_opts(
-        src,
-        ParseOpts {
-            treat_brace_as_opaque: cfg.preserve_brace_template_syntax,
-            treat_chevron_percent_as_opaque: cfg.preserve_chevron_percent_template_syntax,
+    Minifier {
+        cfg: cfg.clone(),
+        css_targets: Targets {
+            // Keep traditional min-/max- media queries when callers give no browser targets.
+            include: Features::MediaRangeSyntax | Features::MediaIntervalSyntax,
+            ..Targets::default()
         },
-    );
-    let parsed = parse_content(&mut code, Namespace::Html, EMPTY_SLICE, EMPTY_SLICE);
-    let mut report = MinifyReport::default();
-    if code.depth_exceeded {
-        report.push_warning(MinifyWarning::NestingLimit);
-        return MinifyOutput::new(src.to_vec(), report);
     }
-    let mut out = Vec::with_capacity(src.len());
-    minify_content(
-        cfg,
-        &mut report,
-        &mut out,
-        Namespace::Html,
-        false,
-        EMPTY_SLICE,
-        parsed.children,
-    );
-    out.shrink_to_fit();
-    MinifyOutput::new(out, report)
+    .minify_with_report(src)
+}
+
+impl Minifier {
+    fn css_minify_options(&self) -> rs_stylis::MinifyOptions {
+        rs_stylis::MinifyOptions {
+            targets: self.css_targets,
+            ..Default::default()
+        }
+    }
+
+    fn css_printer_options(&self) -> rs_stylis::PrinterOptions<'static> {
+        rs_stylis::PrinterOptions {
+            targets: self.css_targets,
+            minify: true,
+            ..Default::default()
+        }
+    }
+
+    /// Minifies HTML bytes with the configured options.
+    #[must_use]
+    pub fn minify(&self, src: &[u8]) -> Vec<u8> {
+        self.minify_with_report(src).into_code()
+    }
+
+    /// Minifies HTML and returns its UTF-8 representation.
+    #[must_use]
+    pub fn minify_to_string(&self, src: &str) -> String {
+        String::from_utf8(self.minify(src.as_bytes()))
+            .expect("html minifier only emits valid UTF-8")
+    }
+
+    /// Minifies HTML bytes and collects non-fatal warnings.
+    #[must_use]
+    pub fn minify_with_report(&self, src: &[u8]) -> MinifyOutput {
+        let cfg = &self.cfg;
+        let mut code = Code::new_with_opts(
+            src,
+            ParseOpts {
+                treat_brace_as_opaque: cfg.preserve_brace_template_syntax,
+                treat_chevron_percent_as_opaque: cfg.preserve_chevron_percent_template_syntax,
+            },
+        );
+        let parsed = parse_content(&mut code, Namespace::Html, EMPTY_SLICE, EMPTY_SLICE);
+        let mut report = MinifyReport::default();
+        if code.depth_exceeded {
+            report.push_warning(MinifyWarning::NestingLimit);
+            return MinifyOutput::new(src.to_vec(), report);
+        }
+        let mut out = Vec::with_capacity(src.len());
+        minify_content(
+            self,
+            &mut report,
+            &mut out,
+            Namespace::Html,
+            false,
+            EMPTY_SLICE,
+            parsed.children,
+        );
+        out.shrink_to_fit();
+        MinifyOutput::new(out, report)
+    }
 }
 
 /// Minifies UTF-8 HTML code and returns a `String`.

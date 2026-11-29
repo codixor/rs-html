@@ -68,6 +68,25 @@ assert!(out.contains("console.log("));
 # }
 ```
 
+With CSS minification enabled, the default preserves traditional media queries
+such as `(min-width: 600px)` for browsers including Safari 16.3. Set minimum
+browser versions to control CSS syntax and vendor prefixes in both `<style>`
+blocks and `style` attributes. Explicit targets apply even when the compatible
+CSS is longer.
+
+```rust
+# #[cfg(feature = "minify")] {
+use rs_html::{CssBrowsers, MinifyBuilder};
+
+let minifier = MinifyBuilder::new().minify_css(true).build_with_css_targets(CssBrowsers {
+    safari: Some((16 << 16) | (3 << 8)), // Safari 16.3.0
+    ..Default::default()
+});
+let html = "<style>@media (width>=600px){p{color:red}}</style>";
+assert_eq!(minifier.minify_to_string(html), "<style>@media (min-width:600px){p{color:red}}</style>");
+# }
+```
+
 Enable the `head` feature when you want builder-first `<head>` metadata
 rendering for SEO and social tags:
 

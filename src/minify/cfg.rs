@@ -18,8 +18,9 @@ pub struct Cfg {
     pub keep_input_type_text_attr: bool,
     /// Keep SSI comments.
     pub keep_ssi_comments: bool,
-    /// Minify CSS in `<style>` tags and `style` attributes using the workspace
-    /// `rs-stylis` crate.
+    /// Minify CSS in `<style>` tags and `style` attributes. By default,
+    /// traditional media queries such as `(min-width: 600px)` keep that form.
+    /// Use [`Self::with_css_targets`] to set minimum browser versions.
     pub minify_css: bool,
     /// Minify DOCTYPEs. Minified DOCTYPEs may not be spec compliant, but will still be parsed correctly by almost all browsers.
     pub minify_doctype: bool,
