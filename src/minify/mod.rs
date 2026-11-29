@@ -74,12 +74,21 @@ pub struct Minifier {
 impl Cfg {
     /// Configures the minimum browser versions for inline CSS. Each version is
     /// encoded as `(major << 16) | (minor << 8) | patch`. Enable `minify_css`
-    /// to apply these targets to style blocks and style attributes.
+    /// to apply these targets to style blocks and style attributes. An empty
+    /// set keeps the default min-/max- media query syntax.
     #[must_use]
     pub fn with_css_targets(self, browsers: CssBrowsers) -> Minifier {
+        let css_targets = if browsers == CssBrowsers::default() {
+            Targets {
+                include: Features::MediaRangeSyntax | Features::MediaIntervalSyntax,
+                ..Targets::default()
+            }
+        } else {
+            browsers.into()
+        };
         Minifier {
             cfg: self,
-            css_targets: browsers.into(),
+            css_targets,
         }
     }
 }
@@ -241,15 +250,9 @@ pub fn minify(src: &[u8], cfg: &Cfg) -> Vec<u8> {
 /// non-fatal warnings.
 #[must_use]
 pub fn minify_with_report(src: &[u8], cfg: &Cfg) -> MinifyOutput {
-    Minifier {
-        cfg: cfg.clone(),
-        css_targets: Targets {
-            // Keep traditional min-/max- media queries when callers give no browser targets.
-            include: Features::MediaRangeSyntax | Features::MediaIntervalSyntax,
-            ..Targets::default()
-        },
-    }
-    .minify_with_report(src)
+    cfg.clone()
+        .with_css_targets(CssBrowsers::default())
+        .minify_with_report(src)
 }
 
 impl Minifier {

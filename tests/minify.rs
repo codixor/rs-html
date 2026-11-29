@@ -13,6 +13,18 @@ fn default_inline_css_preserves_min_width_media_queries() {
 }
 
 #[test]
+fn empty_browser_targets_use_the_same_compatible_default() {
+    let html = "<style>@media (min-width: 600px) { .demo { color: red; } }</style>";
+    let minifier = MinifyBuilder::new()
+        .minify_css(true)
+        .build_with_css_targets(CssBrowsers::default());
+    assert_eq!(
+        minifier.minify_to_string(html),
+        "<style>@media (min-width:600px){.demo{color:red}}</style>"
+    );
+}
+
+#[test]
 fn media_range_syntax_depends_on_every_target_browser() {
     let html = "<style>@media (min-width: 600px) { .a { color: red } }</style>";
     for (minor, expected) in [(3, "min-width:600px"), (4, "width>=600px")] {
