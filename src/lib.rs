@@ -34,8 +34,8 @@ pub use head::{
 #[cfg(feature = "minify")]
 pub use minify::{
     Builder, Builder as MinifyBuilder, Cfg, Cfg as MinifyCfg, Config, Config as MinifyConfig,
-    MinifyOutput, MinifyReport, MinifyWarning, canonicalize, minify, minify_to_string,
-    minify_with_report,
+    CssBrowsers, Minifier, MinifyOutput, MinifyReport, MinifyWarning, canonicalize, minify,
+    minify_to_string, minify_with_report,
 };
 #[cfg(feature = "rayon")]
 pub use parallel::*;

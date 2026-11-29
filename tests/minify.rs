@@ -1,6 +1,112 @@
 #![cfg(feature = "minify")]
 
-use rs_html::{MinifyBuilder, MinifyCfg, MinifyWarning};
+use rs_html::{CssBrowsers, MinifyBuilder, MinifyCfg, MinifyWarning};
+
+#[test]
+fn default_inline_css_preserves_min_width_media_queries() {
+    let html = "<style>@media (min-width: 600px) { .demo { color: red; } }</style>";
+    let out = MinifyBuilder::new().minify_css(true).minify_to_string(html);
+    assert_eq!(
+        out,
+        "<style>@media (min-width:600px){.demo{color:red}}</style>"
+    );
+}
+
+#[test]
+fn empty_browser_targets_use_the_same_compatible_default() {
+    let html = "<style>@media (min-width: 600px) { .demo { color: red; } }</style>";
+    let minifier = MinifyBuilder::new()
+        .minify_css(true)
+        .build_with_css_targets(CssBrowsers::default());
+    assert_eq!(
+        minifier.minify_to_string(html),
+        "<style>@media (min-width:600px){.demo{color:red}}</style>"
+    );
+}
+
+#[test]
+fn media_range_syntax_depends_on_every_target_browser() {
+    let html = "<style>@media (min-width: 600px) { .a { color: red } }</style>";
+    for (minor, expected) in [(3, "min-width:600px"), (4, "width>=600px")] {
+        let minifier = MinifyBuilder::new()
+            .minify_css(true)
+            .build_with_css_targets(CssBrowsers {
+                safari: Some((16 << 16) | (minor << 8)),
+                chrome: Some(120 << 16),
+                ..Default::default()
+            });
+        assert_eq!(
+            minifier.minify_to_string(html),
+            format!("<style>@media ({expected}){{.a{{color:red}}}}</style>")
+        );
+    }
+}
+
+#[test]
+fn ios_safari_target_lowers_an_already_compact_media_range() {
+    let minifier = MinifyCfg {
+        minify_css: true,
+        ..Default::default()
+    }
+    .with_css_targets(CssBrowsers {
+        ios_saf: Some((16 << 16) | (3 << 8)),
+        ..Default::default()
+    });
+    let input = b"<style>@media (width>=600px){.a{color:red}}</style>";
+    let output = minifier.minify(input);
+    assert_eq!(
+        output,
+        b"<style>@media (min-width:600px){.a{color:red}}</style>"
+    );
+}
+
+#[test]
+fn browser_prefixes_apply_to_blocks_and_html_and_svg_style_attributes() {
+    let html = r#"<style>.a{user-select:none}</style><div style="user-select:none"></div><svg><g style="user-select:none"></g></svg>"#;
+    for (browsers, expected) in [
+        (
+            CssBrowsers {
+                safari: Some((16 << 16) | (3 << 8)),
+                ..Default::default()
+            },
+            3,
+        ),
+        (
+            CssBrowsers {
+                chrome: Some(120 << 16),
+                ..Default::default()
+            },
+            0,
+        ),
+    ] {
+        let output = MinifyBuilder::new()
+            .minify_css(true)
+            .build_with_css_targets(browsers)
+            .minify_to_string(html);
+        assert_eq!(
+            output
+                .matches("-webkit-user-select:none;user-select:none")
+                .count(),
+            expected,
+            "{output}"
+        );
+        assert_eq!(
+            output.matches("user-select:none").count(),
+            expected + 3,
+            "{output}"
+        );
+    }
+}
+
+#[test]
+fn choosing_targets_keeps_css_minification_opt_in() {
+    let html = "<style>@media (min-width: 600px) { .a { color: red } }</style>";
+    let minifier = MinifyBuilder::new().build_with_css_targets(CssBrowsers {
+        chrome: Some(120 << 16),
+        ..Default::default()
+    });
+    assert_eq!(minifier.minify_to_string(html), html);
+}
 
 #[test]
 fn minifies_basic_html_content() {

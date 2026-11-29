@@ -1,7 +1,7 @@
 use crate::ast::AttrVal;
 use crate::ast::ElementClosingTag;
 use crate::ast::NodeData;
-use crate::cfg::Cfg;
+use crate::minify::Minifier;
 use crate::minify::attr::AttrMinified;
 use crate::minify::attr::minify_attr;
 use crate::minify::content::minify_content;
@@ -13,7 +13,7 @@ use ahash::AHashMap;
 
 #[allow(clippy::too_many_arguments)]
 pub fn minify_element(
-    cfg: &Cfg,
+    minifier: &Minifier,
     report: &mut MinifyReport,
     out: &mut Vec<u8>,
     descendant_of_pre: bool,
@@ -29,6 +29,7 @@ pub fn minify_element(
     closing_tag: ElementClosingTag,
     children: Vec<NodeData>,
 ) {
+    let cfg = &minifier.cfg;
     // Output quoted attributes, followed by unquoted, to optimise space omission between attributes.
     let mut quoted = Vec::new();
     let mut unquoted = Vec::new();
@@ -41,7 +42,7 @@ pub fn minify_element(
 
     for (name, value) in attributes {
         match minify_attr(
-            cfg,
+            minifier,
             report,
             ns,
             tag_name,
@@ -122,7 +123,7 @@ pub fn minify_element(
     };
 
     minify_content(
-        cfg,
+        minifier,
         report,
         out,
         ns,

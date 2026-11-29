@@ -1,8 +1,8 @@
 use super::rcdata::minify_rcdata;
 use crate::ast::NodeData;
 use crate::ast::ScriptOrStyleLang;
-use crate::cfg::Cfg;
 use crate::entity::encode::encode_entities;
+use crate::minify::Minifier;
 use crate::minify::bang::minify_bang;
 use crate::minify::comment::minify_comment;
 use crate::minify::css::minify_css;
@@ -153,7 +153,7 @@ fn trim_layout_whitespace(nodes: &mut [NodeData]) {
 
 #[allow(clippy::too_many_lines)]
 pub fn minify_content(
-    cfg: &Cfg,
+    minifier: &Minifier,
     report: &mut MinifyReport,
     out: &mut Vec<u8>,
     ns: Namespace,
@@ -162,6 +162,7 @@ pub fn minify_content(
     parent: &[u8],
     mut nodes: Vec<NodeData>,
 ) {
+    let cfg = &minifier.cfg;
     let &WhitespaceMinification {
         collapse,
         destroy_whole,
@@ -241,7 +242,7 @@ pub fn minify_content(
                 namespace: child_ns,
                 next_sibling_element_name,
             } => minify_element(
-                cfg,
+                minifier,
                 report,
                 out,
                 descendant_of_pre,
@@ -258,7 +259,7 @@ pub fn minify_content(
             NodeData::RcdataContent { typ, text } => minify_rcdata(cfg, out, typ, &text),
             NodeData::ScriptOrStyleContent { code, lang: _ } if code.is_empty() => {}
             NodeData::ScriptOrStyleContent { code, lang } => match lang {
-                ScriptOrStyleLang::CSS => minify_css(cfg, report, out, &code),
+                ScriptOrStyleLang::CSS => minify_css(minifier, report, out, &code),
                 ScriptOrStyleLang::Data => out.extend_from_slice(&code),
                 ScriptOrStyleLang::JS => {
                     minify_js(cfg, report, TopLevelMode::Global, out, &code);

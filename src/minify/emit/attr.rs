@@ -1,5 +1,5 @@
-use crate::Cfg;
 use crate::entity::encode::encode_entities;
+use crate::minify::Minifier;
 use crate::minify::error::{MinifyReport, MinifyWarning};
 use crate::minify::r#gen::attrs::ATTRS;
 use crate::minify::r#gen::codepoints::DIGIT;
@@ -13,10 +13,7 @@ use crate::whitespace::right_trim;
 use aho_corasick::AhoCorasickBuilder;
 use aho_corasick::MatchKind;
 use once_cell::sync::Lazy;
-use rs_stylis::{
-    MinifyOptions as CssMinifyOptions, ParserOptions as CssParserOptions,
-    PrinterOptions as CssPrinterOptions, StyleAttribute,
-};
+use rs_stylis::{ParserOptions as CssParserOptions, StyleAttribute};
 use std::str::from_utf8;
 
 fn build_double_quoted_replacer() -> Replacer {
@@ -366,7 +363,11 @@ pub enum AttrMinified {
     Value(AttrMinifiedValue),
 }
 
-fn minify_style_attribute_css(report: &mut MinifyReport, value_raw: &[u8]) -> Option<Vec<u8>> {
+fn minify_style_attribute_css(
+    minifier: &Minifier,
+    report: &mut MinifyReport,
+    value_raw: &[u8],
+) -> Option<Vec<u8>> {
     let Ok(source) = from_utf8(value_raw) else {
         report.push_warning(MinifyWarning::StyleAttributeCssInvalidUtf8);
         return None;
@@ -382,11 +383,9 @@ fn minify_style_attribute_css(report: &mut MinifyReport, value_raw: &[u8]) -> Op
         }
     };
 
-    sty.minify(CssMinifyOptions::default());
+    sty.minify(minifier.css_minify_options());
 
-    let mut popt = CssPrinterOptions::default();
-    popt.minify = true;
-    match sty.to_css(popt) {
+    match sty.to_css(minifier.css_printer_options()) {
         Ok(out) => Some(out.code.into_bytes()),
         Err(err) => {
             report.push_warning(MinifyWarning::StyleAttributeCssPrint {
@@ -398,7 +397,7 @@ fn minify_style_attribute_css(report: &mut MinifyReport, value_raw: &[u8]) -> Op
 }
 
 pub fn minify_attr(
-    cfg: &Cfg,
+    minifier: &Minifier,
     report: &mut MinifyReport,
     ns: Namespace,
     tag: &[u8],
@@ -407,6 +406,7 @@ pub fn minify_attr(
     name: &[u8],
     mut value_raw: Vec<u8>,
 ) -> AttrMinified {
+    let cfg = &minifier.cfg;
     let attr_cfg = ATTRS.get(ns, tag, name);
 
     let do_not_omit = cfg.keep_input_type_text_attr
@@ -436,7 +436,7 @@ pub fn minify_attr(
     };
 
     if name == b"style" && cfg.minify_css {
-        if let Some(min) = minify_style_attribute_css(report, &value_raw) {
+        if let Some(min) = minify_style_attribute_css(minifier, report, &value_raw) {
             value_raw = min;
         };
     }
