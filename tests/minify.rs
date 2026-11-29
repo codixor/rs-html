@@ -131,3 +131,113 @@ fn collects_warning_for_invalid_inline_module_js() {
     assert_eq!(out.code(), b"<script type=module>export const =</script>");
     assert!(out.warnings()[0].to_string().contains("module"));
 }
+
+#[test]
+fn literal_entity_text_survives_minification_in_every_reference_context() {
+    let joined = MinifyBuilder::new().minify_to_string("<div>&co<!--removed-->py;</div>");
+    assert_eq!(rs_html::decode_html_entities(&joined), "<div>&copy;</div>");
+    let literal = "&copy; &#169; &#xA9; &notit;";
+    let escaped = rs_html::encode_text(literal);
+    for optimal in [false, true] {
+        for tag in ["div", "textarea", "title"] {
+            let html = format!("<{tag}>{escaped}</{tag}>");
+            let out = MinifyBuilder::new()
+                .allow_optimal_entities(optimal)
+                .minify_to_string(&html);
+            let body = out
+                .strip_prefix(&format!("<{tag}>"))
+                .unwrap()
+                .strip_suffix(&format!("</{tag}>"))
+                .unwrap();
+            assert_eq!(rs_html::decode_html_entities(body), literal);
+        }
+        let html = format!(r#"<div data-value="{escaped}"></div>"#);
+        let out = MinifyBuilder::new()
+            .allow_optimal_entities(optimal)
+            .minify_to_string(&html);
+        let attr = out
+            .strip_prefix("<div data-value=")
+            .unwrap()
+            .strip_suffix("></div>")
+            .unwrap();
+        assert_eq!(
+            rs_html::decode_html_entities_in_attribute(attr.trim_matches(['"', '\''])),
+            literal
+        );
+    }
+}
+
+#[test]
+fn inline_siblings_keep_their_word_separator() {
+    for separator in [" ", " \n\t ", "<!-- editorial -->\n"] {
+        let input =
+            format!("<div><span>Hello</span>{separator}<custom-word>world</custom-word></div>");
+        let out = MinifyBuilder::new().minify_to_string(&input);
+        let visible = out
+            .replace("<div>", "")
+            .replace("</div>", "")
+            .replace("<span>", "")
+            .replace("</span>", "")
+            .replace("<custom-word>", "")
+            .replace("</custom-word>", "");
+        assert_eq!(visible, "Hello world");
+    }
+}
+
+#[test]
+fn custom_element_names_survive_both_tag_scans() {
+    for name in ["my-widget.v2", "my_widget-v2", "my-élève", "my-模式"] {
+        let html = format!(r#"<{name} data-test="ok">yes</{name}><b>no</b>"#);
+        assert_eq!(
+            MinifyBuilder::new().minify_to_string(&html),
+            format!("<{name} data-test=ok>yes</{name}><b>no</b>")
+        );
+    }
+}
+
+#[test]
+fn mathml_handles_foreign_children_and_html_integration_points() {
+    let html = r#"<math><mspace/><mi>x</mi><mtext><mglyph/><span title="a">word</span><br></mtext><annotation-xml encoding="TEXT/HTML"><input disabled="disabled"></annotation-xml></math><span>after</span>"#;
+    assert_eq!(
+        MinifyBuilder::new().minify_to_string(html),
+        "<math><mspace/><mi>x</mi><mtext><mglyph/><span title=a>word</span><br></mtext><annotation-xml encoding=TEXT/HTML><input disabled></annotation-xml></math><span>after</span>"
+    );
+}
+
+#[test]
+fn viewport_minification_only_compacts_content() {
+    let html = r#"<meta name="viewport" class="layout mobile" data-note="keep  this" content="width=device-width, initial-scale=1">"#;
+    let out = MinifyBuilder::new().minify_to_string(html);
+    assert!(out.contains(r#"class="layout mobile""#));
+    assert!(out.contains(r#"data-note="keep  this""#));
+    assert!(out.contains("width=device-width,initial-scale=1"));
+}
+
+#[test]
+fn rcdata_preserves_case_of_literal_closing_tag_text() {
+    for (tag, text) in [
+        ("title", "</TiTle></TITLE>"),
+        ("textarea", "</TEXTAREA></tExtArea>"),
+    ] {
+        for optimal in [false, true] {
+            let html = format!("<{tag}>{}</{tag}>", rs_html::encode_text(text));
+            let out = MinifyBuilder::new()
+                .allow_optimal_entities(optimal)
+                .minify_to_string(&html);
+            let body = out
+                .strip_prefix(&format!("<{tag}>"))
+                .unwrap()
+                .strip_suffix(&format!("</{tag}>"))
+                .unwrap();
+            assert_eq!(rs_html::decode_html_entities(body), text);
+        }
+    }
+}
+
+#[test]
+fn duplicate_attributes_keep_the_first_value() {
+    let out = MinifyBuilder::new()
+        .keep_closing_tags(true)
+        .minify_to_string("<p ID=first id=second iD=third>x</p>");
+    assert_eq!(out, "<p id=first>x</p>");
+}

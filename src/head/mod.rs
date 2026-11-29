@@ -3,7 +3,10 @@
 //! This module focuses on stable `<head>` output for SEO, crawler, and social
 //! metadata. It intentionally stays narrower than a general DOM builder.
 
+use alloc::format;
 use alloc::string::String;
+#[cfg(not(feature = "perf-itoa"))]
+use alloc::string::ToString;
 #[cfg(not(feature = "perf-smallvec"))]
 use alloc::vec::Vec;
 use core::fmt;
@@ -128,11 +131,14 @@ pub enum HeadValidationError {
     OpenGraphLocaleAlternateWithoutLocale,
     TwitterPlayerWithoutPlayerCard,
     TwitterAppWithoutAppCard,
+    /// A meta or link tag was given an invalid custom attribute name.
+    InvalidAttributeName,
 }
 
 impl fmt::Display for HeadValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidAttributeName => InvalidAttributeName.fmt(f),
             Self::RelativeCanonicalUrl { url } => write!(
                 f,
                 "canonical URL must be absolute (http/https), got `{}`",
@@ -223,9 +229,52 @@ impl HeadLocalization {
     }
 }
 
+/// A custom HTML attribute name is empty or contains a disallowed character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidAttributeName;
+
+impl fmt::Display for InvalidAttributeName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("invalid HTML attribute name")
+    }
+}
+
+impl core::error::Error for InvalidAttributeName {}
+
+fn set_attribute(
+    attrs: &mut HeadVec<(HeadString, HeadString), 4>,
+    name: impl Into<String>,
+    value: impl Into<String>,
+) -> Result<(), InvalidAttributeName> {
+    let name = into_head_string(name);
+    if name.is_empty()
+        || name.chars().any(|ch| {
+            ch.is_whitespace()
+                || ch.is_control()
+                || matches!(ch, '"' | '\'' | '<' | '>' | '/' | '=')
+                // Unicode noncharacters are FDD0..=FDEF and the last two code points of each plane.
+                || matches!(ch, '\u{fdd0}'..='\u{fdef}')
+                || (u32::from(ch) & 0xffff) >= 0xfffe
+        })
+    {
+        return Err(InvalidAttributeName);
+    }
+    let value = into_head_string(value);
+    if let Some((_, current)) = attrs
+        .iter_mut()
+        .find(|(key, _)| key.eq_ignore_ascii_case(&name))
+    {
+        *current = value;
+    } else {
+        attrs.push((name, value));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MetaTag {
     attrs: HeadVec<(HeadString, HeadString), 4>,
+    has_invalid_attribute_name: bool,
 }
 
 impl MetaTag {
@@ -251,11 +300,27 @@ impl MetaTag {
             .attr("content", content)
     }
 
+    /// Sets or replaces an attribute in place. Rendering omits invalid names and
+    /// [`Head::validate`] reports them. Use [`Self::try_attr`] for an immediate error.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string(name), into_head_string(value)));
+        self.has_invalid_attribute_name |= set_attribute(&mut self.attrs, name, value).is_err();
         self
+    }
+
+    /// Sets or replaces an attribute, matching its name ASCII case-insensitively.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
+    /// whitespace, a control character or a Unicode noncharacter.
+    pub fn try_attr(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<Self, InvalidAttributeName> {
+        set_attribute(&mut self.attrs, name, value)?;
+        Ok(self)
     }
 
     fn write_to<W: fmt::Write>(&self, out: &mut W) -> fmt::Result {
@@ -270,6 +335,7 @@ impl MetaTag {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LinkTag {
     attrs: HeadVec<(HeadString, HeadString), 4>,
+    has_invalid_attribute_name: bool,
 }
 
 impl LinkTag {
@@ -279,31 +345,41 @@ impl LinkTag {
     }
 
     #[must_use]
-    pub fn rel(mut self, rel: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("rel"), into_head_string(rel)));
-        self
+    pub fn rel(self, rel: impl Into<String>) -> Self {
+        self.attr("rel", rel)
     }
 
     #[must_use]
-    pub fn href(mut self, href: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("href"), into_head_string(href)));
-        self
+    pub fn href(self, href: impl Into<String>) -> Self {
+        self.attr("href", href)
     }
 
     #[must_use]
-    pub fn hreflang(mut self, hreflang: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string("hreflang"), into_head_string(hreflang)));
-        self
+    pub fn hreflang(self, hreflang: impl Into<String>) -> Self {
+        self.attr("hreflang", hreflang)
     }
 
+    /// Sets or replaces an attribute in place. Rendering omits invalid names and
+    /// [`Head::validate`] reports them. Use [`Self::try_attr`] for an immediate error.
     #[must_use]
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.attrs
-            .push((into_head_string(name), into_head_string(value)));
+        self.has_invalid_attribute_name |= set_attribute(&mut self.attrs, name, value).is_err();
         self
+    }
+
+    /// Sets or replaces an attribute, matching its name ASCII case-insensitively.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidAttributeName`] for an empty name or one containing an HTML delimiter,
+    /// whitespace, a control character or a Unicode noncharacter.
+    pub fn try_attr(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<Self, InvalidAttributeName> {
+        set_attribute(&mut self.attrs, name, value)?;
+        Ok(self)
     }
 
     fn write_to<W: fmt::Write>(&self, out: &mut W) -> fmt::Result {
@@ -523,7 +599,7 @@ impl OpenGraphMedia {
         self
     }
 
-    fn write_to_without_alt<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
+    fn write_to<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
         if let Some(url) = &self.url {
             MetaTag::property_content(prefix, as_head_str(url)).write_to(out)?;
         }
@@ -541,19 +617,10 @@ impl OpenGraphMedia {
         if let Some(height) = self.height {
             write_meta_property_u32_suffix(out, prefix, ":height", height)?;
         }
-        Ok(())
-    }
-
-    fn write_alt<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
         if let Some(alt) = &self.alt {
             MetaTag::property_content(format!("{prefix}:alt"), as_head_str(alt)).write_to(out)?;
         }
         Ok(())
-    }
-
-    fn write_to<W: fmt::Write>(&self, out: &mut W, prefix: &str) -> fmt::Result {
-        self.write_to_without_alt(out, prefix)?;
-        self.write_alt(out, prefix)
     }
 }
 
@@ -767,7 +834,7 @@ impl OpenGraph {
         }
 
         if let Some(image) = &self.image {
-            image.write_to_without_alt(out, "og:image")?;
+            image.write_to(out, "og:image")?;
         }
 
         for (property, value) in [
@@ -778,9 +845,6 @@ impl OpenGraph {
             if let Some(value) = value {
                 MetaTag::property_content(property, value).write_to(out)?;
             }
-        }
-        if let Some(image) = &self.image {
-            image.write_alt(out, "og:image")?;
         }
         if let Some(video) = &self.video {
             video.write_to(out, "og:video")?;
@@ -1187,10 +1251,11 @@ impl Head {
     /// - Open Graph structured image alt text is not emitted without an image
     /// - Open Graph locale alternates do not exist without a primary locale
     /// - Twitter player/app metadata matches the selected card kind
+    /// - custom meta and link attribute names are valid
     ///
     /// # Errors
     ///
-    /// Returns the first invalid combination encountered.
+    /// Returns the first validation error encountered.
     pub fn validate(&self) -> Result<(), HeadValidationError> {
         if let Some(canonical) = &self.canonical
             && !is_absolute_url(as_head_str(canonical))
@@ -1229,6 +1294,18 @@ impl Head {
             if card.app.is_some() && card.card != Some(TwitterCardKind::App) {
                 return Err(HeadValidationError::TwitterAppWithoutAppCard);
             }
+        }
+
+        if self
+            .meta_tags
+            .iter()
+            .any(|tag| tag.has_invalid_attribute_name)
+            || self
+                .link_tags
+                .iter()
+                .any(|tag| tag.has_invalid_attribute_name)
+        {
+            return Err(HeadValidationError::InvalidAttributeName);
         }
 
         Ok(())
@@ -1617,12 +1694,12 @@ impl HeadBuilder {
         self.head
     }
 
-    /// Builds the head and validates the common SEO/social combinations that
-    /// are easy to misassemble.
+    /// Builds the head and checks custom attribute names and SEO/social metadata
+    /// with [`Head::validate`].
     ///
     /// # Errors
     ///
-    /// Returns the first invalid combination detected.
+    /// Returns the first validation error encountered.
     pub fn build_validated(self) -> Result<Head, HeadValidationError> {
         let head = self.build();
         head.validate()?;
@@ -1641,7 +1718,18 @@ fn write_text<W: fmt::Write>(out: &mut W, value: &str) -> fmt::Result {
 }
 
 fn is_absolute_url(value: &str) -> bool {
-    value.starts_with("https://") || value.starts_with("http://")
+    let Some((scheme, rest)) = value.split_once("://") else {
+        return false;
+    };
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || value
+            .bytes()
+            .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'\\'))
+    {
+        return false;
+    }
+    // An extra slash would let the URL parser recover a host from the path.
+    !rest.starts_with(['/', '?', '#']) && url::Url::parse(value).is_ok_and(|url| url.has_host())
 }
 
 fn push_robots_separator(out: &mut String, is_first: &mut bool) {

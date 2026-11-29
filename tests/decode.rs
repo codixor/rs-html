@@ -141,3 +141,33 @@ fn decode_html_entities_handles_multiline_input() {
     assert!(contains_text.eval(decoded.as_ref()));
     assert!(starts_with_tag.eval(decoded.as_ref()));
 }
+
+#[test]
+fn legacy_prefixes_follow_text_and_attribute_tokenizer_rules() {
+    use rs_html::{decode_html_entities, decode_html_entities_in_attribute};
+    assert_eq!(
+        decode_html_entities("&notit; &notin; &ampx; &not="),
+        "¬it; ∉ &x; ¬="
+    );
+    assert_eq!(
+        decode_html_entities_in_attribute("&notit; &notin; &ampx; &not= &not!"),
+        "&notit; ∉ &ampx; &not= ¬!"
+    );
+}
+
+#[test]
+fn quoted_attribute_encoders_preserve_dense_and_sparse_matches() {
+    use rs_html::{
+        encode_double_quoted_attribute, encode_quoted_attribute, encode_single_quoted_attribute,
+    };
+    let long_query = "&".repeat(65_536);
+    let expected = "&amp;".repeat(65_536);
+    assert_eq!(encode_double_quoted_attribute(&long_query), expected);
+    assert_eq!(encode_single_quoted_attribute(&long_query), expected);
+    assert_eq!(encode_quoted_attribute(&long_query), expected);
+    let trailing_quotes = format!("{}\"<&", "'".repeat(8192));
+    assert_eq!(
+        decode_html_entities_in_attribute(&encode_quoted_attribute(&trailing_quotes)),
+        trailing_quotes
+    );
+}

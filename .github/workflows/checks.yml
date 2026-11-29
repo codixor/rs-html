@@ -27,6 +27,8 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo nextest run --locked --workspace --all-features
       - run: cargo nextest run --locked --workspace --no-default-features
+      - run: cargo check --locked --no-default-features --features head
+      - run: cargo nextest run --locked --no-default-features --features head --test head
       - run: cargo test --locked --workspace --all-features --doc
       - run: cargo check --locked --workspace --all-features --benches
       - run: cargo test --locked --all-features --examples

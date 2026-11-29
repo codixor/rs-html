@@ -33,7 +33,8 @@ pub fn minify_element(
     let mut quoted = Vec::new();
     let mut unquoted = Vec::new();
 
-    let is_meta_viewport = tag_name == b"meta"
+    let is_meta_viewport = ns == Namespace::Html
+        && tag_name == b"meta"
         && attributes
             .get(b"name".as_ref())
             .is_some_and(|a| a.value.eq_ignore_ascii_case(b"viewport"));
@@ -44,7 +45,7 @@ pub fn minify_element(
             report,
             ns,
             tag_name,
-            is_meta_viewport,
+            is_meta_viewport && name == b"content",
             &name,
             value.value,
         ) {
@@ -66,10 +67,12 @@ pub fn minify_element(
     unquoted.sort_unstable_by(|a, b| a.0.cmp(&b.0));
 
     // Attributes list could become empty after minification, so check opening tag omission eligibility after attributes minification.
-    let can_omit_opening_tag = (tag_name == b"html" || tag_name == b"head")
+    let can_omit_opening_tag = ns == Namespace::Html
+        && (tag_name == b"html" || tag_name == b"head")
         && quoted.len() + unquoted.len() == 0
         && !cfg.keep_html_and_head_opening_tags;
-    let can_omit_closing_tag = !cfg.keep_closing_tags
+    let can_omit_closing_tag = ns == Namespace::Html
+        && !cfg.keep_closing_tags
         && (can_omit_as_before(tag_name, next_sibling_as_element_tag_name)
             || (is_last_child_text_or_element_node && can_omit_as_last_node(parent, tag_name)));
 
@@ -122,11 +125,7 @@ pub fn minify_element(
         cfg,
         report,
         out,
-        if tag_name == b"svg" {
-            Namespace::Svg
-        } else {
-            ns
-        },
+        ns,
         descendant_of_pre || (ns == Namespace::Html && tag_name == b"pre"),
         tag_name,
         children,

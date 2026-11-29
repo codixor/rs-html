@@ -403,7 +403,7 @@ pub fn minify_attr(
     ns: Namespace,
     tag: &[u8],
     // True if element is <meta> and has an attribute `name` equal to `viewport`.
-    is_meta_viewport: bool,
+    is_viewport_content: bool,
     name: &[u8],
     mut value_raw: Vec<u8>,
 ) -> AttrMinified {
@@ -422,7 +422,7 @@ pub fn minify_attr(
     let redundant_if_empty = attr_cfg.is_some_and(|attr| attr.redundant_if_empty);
     let default_value = attr_cfg.and_then(|attr| attr.default_value);
 
-    if is_meta_viewport {
+    if is_viewport_content {
         remove_all_whitespace(&mut value_raw);
     } else {
         // Trim before checking is_boolean as the entire attribute could be redundant post-minification.
@@ -461,7 +461,7 @@ pub fn minify_attr(
     };
 
     let must_end_with_semicolon = !cfg.allow_optimal_entities;
-    let encoded = encode_entities(&value_raw, true, must_end_with_semicolon);
+    let encoded = encode_entities(&value_raw, true);
 
     // When lengths are equal, prefer double quotes to all and single quotes to unquoted.
     let mut min = encode_using_double_quotes(&encoded, must_end_with_semicolon);

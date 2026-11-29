@@ -102,6 +102,8 @@ for the easy-to-misassemble cases:
 - canonical and `hreflang` alternate URLs must be absolute `http`/`https` URLs
 - `twitter:player` / `twitter:app` metadata must match the selected card type
 - `og:image:alt` is rejected unless an `og:image` URL is present
+- invalid names passed to `MetaTag::attr` or `LinkTag::attr` return
+  `HeadValidationError::InvalidAttributeName` at validation time
 
 The head API also has a plain-data localization helper so multi-locale heads do
 not turn into repetitive manual wiring:
@@ -279,7 +281,8 @@ separate entry points instead of a single catch-all encoder.
 
 - `encode_text` for text nodes
 - `encode_quoted_attribute` and `encode_unquoted_attribute` for attributes
-- `encode_script*` and `encode_style*` for raw element text
+- `encode_script_quoted_text` and `encode_style_quoted_text` serialize raw string values for either quote delimiter. Add the enclosing quotes in the surrounding JavaScript or CSS. CSS represents NUL as U+FFFD.
+- `encode_script` and `encode_style` protect HTML delimiters in existing language source. These source helpers preserve existing language escapes.
 - `encode_comment` for comment bodies
 - `decode_html_entities` for general entity decoding
 - `decode_html_entities_in_attribute` for attribute-aware decoding

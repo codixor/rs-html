@@ -126,24 +126,6 @@ macro_rules! parse_style_comment {
     };
 }
 
-macro_rules! parse_style_comment_single_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style_comment!($e, $step, $b, $bq, $bc, b'\'');
-    };
-}
-
-macro_rules! parse_style_comment_double_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style_comment!($e, $step, $b, $bq, $bc, b'"');
-    };
-}
-
-macro_rules! parse_style_comment_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_style_comment!($e, $step, $b, $bq, $bc, b'\'', b'"');
-    };
-}
-
 encode_impl! {
     6;
     /// The following substring is escaped:
@@ -161,57 +143,35 @@ encode_impl! {
     encode_style_to_writer;
 }
 
-encode_impl! {
-    6;
-    /// The following substring and character are escaped:
-    ///
-    /// * `</style>` => `<\/style>`
-    /// * `'` => `\'`
-    /// * `<!--` => `<\!--`
-    parse_style_comment_single_quoted_text;
-    /// Encode text used in a single quoted text in the `<style>` element.
-    encode_style_single_quoted_text;
-    /// Write text used in a single quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    encode_style_single_quoted_text_to_string;
-    /// Write text used in a single quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_style_single_quoted_text_to_vec;
-    /// Write text used in a single quoted text in the `<style>` element to a writer.
-    encode_style_single_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a single-quoted CSS string in HTML, without the enclosing quotes. CSS represents NUL as U+FFFD.",
+    encode,
+    Css,
+    Single,
+    encode_style_single_quoted_text,
+    encode_style_single_quoted_text_to_string,
+    encode_style_single_quoted_text_to_vec,
+    encode_style_single_quoted_text_to_writer
+);
 
-encode_impl! {
-    6;
-    /// The following substring and character are escaped:
-    ///
-    /// * `</style>` => `<\/style>`
-    /// * `"` => `\"`
-    /// * `<!--` => `<\!--`
-    parse_style_comment_double_quoted_text;
-    /// Encode text used in a double quoted text in the `<style>` element.
-    encode_style_double_quoted_text;
-    /// Write text used in a double quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    encode_style_double_quoted_text_to_string;
-    /// Write text used in a double quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_style_double_quoted_text_to_vec;
-    /// Write text used in a double quoted text in the `<style>` element to a writer.
-    encode_style_double_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a double-quoted CSS string in HTML, without the enclosing quotes. CSS represents NUL as U+FFFD.",
+    encode,
+    Css,
+    Double,
+    encode_style_double_quoted_text,
+    encode_style_double_quoted_text_to_string,
+    encode_style_double_quoted_text_to_vec,
+    encode_style_double_quoted_text_to_writer
+);
 
-encode_impl! {
-    6;
-    /// The following substring and characters are escaped:
-    ///
-    /// * `</style>` => `<\/style>`
-    /// * `"` => `\"`
-    /// * `'` => `\'`
-    /// * `<!--` => `<\!--`
-    parse_style_comment_quoted_text;
-    /// Encode text used in a quoted text in the `<style>` element.
-    encode_style_quoted_text;
-    /// Write text used in a quoted text in the `<style>` element to a mutable `String` reference and return the encoded string slice.
-    encode_style_quoted_text_to_string;
-    /// Write text used in a quoted text in the `<style>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_style_quoted_text_to_vec;
-    /// Write text used in a quoted text in the `<style>` element to a writer.
-    encode_style_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a single- or double-quoted CSS string in HTML, without the enclosing quotes. CSS represents NUL as U+FFFD.",
+    encode,
+    Css,
+    Both,
+    encode_style_quoted_text,
+    encode_style_quoted_text_to_string,
+    encode_style_quoted_text_to_vec,
+    encode_style_quoted_text_to_writer
+);

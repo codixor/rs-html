@@ -137,24 +137,6 @@ macro_rules! parse_script_comment {
     };
 }
 
-macro_rules! parse_script_comment_single_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_script_comment!($e, $step, $b, $bq, $bc, b'\'');
-    };
-}
-
-macro_rules! parse_script_comment_double_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_script_comment!($e, $step, $b, $bq, $bc, b'"');
-    };
-}
-
-macro_rules! parse_script_comment_quoted_text {
-    ($e:expr, $step:ident, $b:block, $bq:block, $bc:block) => {
-        parse_script_comment!($e, $step, $b, $bq, $bc, b'\'', b'"');
-    };
-}
-
 encode_impl! {
     7;
     /// The following substring is escaped:
@@ -172,57 +154,35 @@ encode_impl! {
     encode_script_to_writer;
 }
 
-encode_impl! {
-    7;
-    /// The following substring and character are escaped:
-    ///
-    /// * `</script>` => `<\/script>`
-    /// * `'` => `\'`
-    /// * `<!--` => `<\!--`
-    parse_script_comment_single_quoted_text;
-    /// Encode text used in a single quoted text in the `<script>` element.
-    encode_script_single_quoted_text;
-    /// Write text used in a single quoted text in the `<script>` element to a mutable `String` reference and return the encoded string slice.
-    encode_script_single_quoted_text_to_string;
-    /// Write text used in a single quoted text in the `<script>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_script_single_quoted_text_to_vec;
-    /// Write text used in a single quoted text in the `<script>` element to a writer.
-    encode_script_single_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a single-quoted JavaScript string in HTML, without the enclosing quotes.",
+    encode,
+    JavaScript,
+    Single,
+    encode_script_single_quoted_text,
+    encode_script_single_quoted_text_to_string,
+    encode_script_single_quoted_text_to_vec,
+    encode_script_single_quoted_text_to_writer
+);
 
-encode_impl! {
-    7;
-    /// The following substring and character are escaped:
-    ///
-    /// * `</script>` => `<\/script>`
-    /// * `"` => `\"`
-    /// * `<!--` => `<\!--`
-    parse_script_comment_double_quoted_text;
-    /// Encode text used in a double quoted text in the `<script>` element.
-    encode_script_double_quoted_text;
-    /// Write text used in a double quoted text in the `<script>` element to a mutable `String` reference and return the encoded string slice.
-    encode_script_double_quoted_text_to_string;
-    /// Write text used in a double quoted text in the `<script>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_script_double_quoted_text_to_vec;
-    /// Write text used in a double quoted text in the `<script>` element to a writer.
-    encode_script_double_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a double-quoted JavaScript string in HTML, without the enclosing quotes.",
+    encode,
+    JavaScript,
+    Double,
+    encode_script_double_quoted_text,
+    encode_script_double_quoted_text_to_string,
+    encode_script_double_quoted_text_to_vec,
+    encode_script_double_quoted_text_to_writer
+);
 
-encode_impl! {
-    7;
-    /// The following substring and characters are escaped:
-    ///
-    /// * `</script>` => `<\/script>`
-    /// * `"` => `\"`
-    /// * `'` => `\'`
-    /// * `<!--` => `<\!--`
-    parse_script_comment_quoted_text;
-    /// Encode text used in a quoted text in the `<script>` element.
-    encode_script_quoted_text;
-    /// Write text used in a quoted text in the `<script>` element to a mutable `String` reference and return the encoded string slice.
-    encode_script_quoted_text_to_string;
-    /// Write text used in a quoted text in the `<script>` element to a mutable `Vec<u8>` reference and return the encoded data slice.
-    encode_script_quoted_text_to_vec;
-    /// Write text used in a quoted text in the `<script>` element to a writer.
-    encode_script_quoted_text_to_writer;
-}
+crate::quoted::quoted_helpers!(
+    "Serializes a raw value for a single- or double-quoted JavaScript string in HTML, without the enclosing quotes.",
+    encode,
+    JavaScript,
+    Both,
+    encode_script_quoted_text,
+    encode_script_quoted_text_to_string,
+    encode_script_quoted_text_to_vec,
+    encode_script_quoted_text_to_writer
+);

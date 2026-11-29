@@ -9,7 +9,6 @@ use crate::minify::css::minify_css;
 use crate::minify::doctype::minify_doctype;
 use crate::minify::element::minify_element;
 use crate::minify::error::MinifyReport;
-use crate::minify::r#gen::codepoints::TAG_NAME_CHAR;
 use crate::minify::instruction::minify_instruction;
 use crate::minify::js::TopLevelMode;
 use crate::minify::js::minify_js;
@@ -29,10 +28,10 @@ fn build_optimal_chevron_replacer() -> Replacer {
     let mut patterns = Vec::<Vec<u8>>::new();
     let mut replacements = Vec::<Vec<u8>>::new();
 
-    // Replace all `<` with a `&LT` if it's followed by a TAG_NAME_CHAR, `/`, `!`, or `?`.
+    // Replace all `<` with a `&LT` if it's followed by an ASCII letter, `/`, `!`, or `?`.
     for c in 0u8..128u8 {
         // TODO Create single lookup.
-        if TAG_NAME_CHAR[c] || c == b'/' || c == b'!' || c == b'?' {
+        if c.is_ascii_alphabetic() || c == b'/' || c == b'!' || c == b'?' {
             patterns.push(vec![b'<', c]);
             replacements.push(vec![b'&', b'L', b'T', c]);
         };
@@ -57,6 +56,101 @@ fn build_whatwg_chevron_replacer() -> Replacer {
 static OPTIMAL_CHEVRON_REPLACER: Lazy<Replacer> = Lazy::new(|| build_optimal_chevron_replacer());
 static WHATWG_CHEVRON_REPLACER: Lazy<Replacer> = Lazy::new(|| build_whatwg_chevron_replacer());
 
+// Unknown elements (including custom elements) may participate in inline layout.
+fn inline_boundary(node: &NodeData) -> Option<bool> {
+    match node {
+        NodeData::Element { name, .. }
+            if matches!(
+                name.as_slice(),
+                b"head"
+                    | b"script"
+                    | b"style"
+                    | b"link"
+                    | b"meta"
+                    | b"title"
+                    | b"base"
+                    | b"template"
+            ) =>
+        {
+            None
+        }
+        NodeData::Element { name, .. } => Some(!matches!(
+            name.as_slice(),
+            b"address"
+                | b"article"
+                | b"aside"
+                | b"blockquote"
+                | b"body"
+                | b"br"
+                | b"caption"
+                | b"dd"
+                | b"details"
+                | b"dialog"
+                | b"div"
+                | b"dl"
+                | b"dt"
+                | b"fieldset"
+                | b"figcaption"
+                | b"figure"
+                | b"footer"
+                | b"form"
+                | b"h1"
+                | b"h2"
+                | b"h3"
+                | b"h4"
+                | b"h5"
+                | b"h6"
+                | b"header"
+                | b"hgroup"
+                | b"hr"
+                | b"li"
+                | b"main"
+                | b"menu"
+                | b"nav"
+                | b"ol"
+                | b"p"
+                | b"pre"
+                | b"section"
+                | b"table"
+                | b"tbody"
+                | b"td"
+                | b"tfoot"
+                | b"th"
+                | b"thead"
+                | b"tr"
+                | b"ul"
+        )),
+        NodeData::Text { value } if !is_all_whitespace(value) => Some(true),
+        NodeData::Opaque { .. } => Some(true),
+        _ => None,
+    }
+}
+
+// Visit each run of whitespace and non-rendering nodes once. A missing
+// boundary at either end of the parent behaves like a block boundary.
+fn trim_layout_whitespace(nodes: &mut [NodeData]) {
+    let mut start = 0;
+    let mut previous_inline = false;
+    for end in 0..=nodes.len() {
+        let next_inline = match nodes.get(end) {
+            None => false,
+            Some(node) => match inline_boundary(node) {
+                Some(inline) => inline,
+                None => continue,
+            },
+        };
+        if !(previous_inline && next_inline) {
+            for node in &mut nodes[start..end] {
+                if let NodeData::Text { value } = node {
+                    value.clear();
+                }
+            }
+        }
+        start = end + 1;
+        previous_inline = next_inline;
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 pub fn minify_content(
     cfg: &Cfg,
@@ -73,6 +167,10 @@ pub fn minify_content(
         destroy_whole,
         trim,
     } = get_whitespace_minification_for_tag(ns, parent, descendant_of_pre);
+
+    if destroy_whole && ns == Namespace::Html {
+        trim_layout_whitespace(&mut nodes);
+    }
 
     // TODO Document or fix: even though bangs/comments/etc. don't affect layout, we don't collapse/destroy-whole/trim combined text nodes across bangs/comments/etc., as that's too complex and is ambiguous about which nodes should whitespace be deleted from.
     let mut found_first_text_or_elem = false;
@@ -108,7 +206,7 @@ pub fn minify_content(
                 // Our parser is guaranteed to output contiguous text as a single node,
                 // so the adjacent nodes to a text node (not counting comments/bangs/etc.) should be elements.
                 // TODO debug_assert this and add tests.
-                if destroy_whole && is_all_whitespace(value) {
+                if destroy_whole && ns != Namespace::Html && is_all_whitespace(value) {
                     value.clear();
                 } else if collapse {
                     collapse_whitespace(value);
@@ -170,7 +268,7 @@ pub fn minify_content(
                 }
             },
             NodeData::Text { value } => {
-                let min = encode_entities(&value, false, !cfg.allow_optimal_entities);
+                let min = encode_entities(&value, false);
                 let min = if cfg.allow_optimal_entities {
                     OPTIMAL_CHEVRON_REPLACER.replace_all(&min)
                 } else {

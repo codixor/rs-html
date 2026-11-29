@@ -83,10 +83,6 @@ pub fn lookup_named_entity_exact(name: &[u8]) -> Option<&'static str> {
         .map(|index| entities[index].1)
 }
 
-fn is_entity_name_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric()
-}
-
 fn parse_numeric_reference(bytes: &[u8]) -> Option<(usize, ParsedHtmlEntity)> {
     if bytes.len() <= 2 || bytes[0] != b'&' || bytes[1] != b'#' {
         return None;
@@ -154,36 +150,24 @@ fn parse_named_reference(bytes: &[u8], attribute: bool) -> Option<(usize, Parsed
         return None;
     }
 
-    let mut index = 1usize;
-    while let Some(&byte) = bytes.get(index) {
-        if !is_entity_name_byte(byte) {
-            break;
-        }
-        index += 1;
-    }
-
-    if index == 1 {
-        return None;
-    }
-
-    let name = &bytes[1..index];
-    let has_semicolon = matches!(bytes.get(index), Some(b';'));
-    let exact_end = if has_semicolon { index + 1 } else { index };
-    let exact_name = &bytes[1..exact_end];
-
-    if !has_semicolon && attribute && matches!(bytes.get(index), Some(b'=')) {
-        return None;
-    }
-
-    if let Some(value) = lookup_named_entity(exact_name) {
-        return Some((exact_end, ParsedHtmlEntity::Str(value)));
-    }
-
-    if !attribute && !has_semicolon {
-        for prefix_len in (2..name.len()).rev() {
-            if let Some(value) = lookup_named_entity(&name[..prefix_len]) {
-                return Some((1 + prefix_len, ParsedHtmlEntity::Str(value)));
+    let name_end = 1 + bytes[1..]
+        .iter()
+        .take(MAX_NAMED_ENTITY_NAME_LEN)
+        .take_while(|byte| byte.is_ascii_alphanumeric())
+        .count();
+    let end = name_end + usize::from(bytes.get(name_end) == Some(&b';'));
+    for end in (2..=end).rev() {
+        let name = &bytes[1..end];
+        if let Some(value) = lookup_named_entity(name) {
+            if attribute
+                && !name.ends_with(b";")
+                && bytes
+                    .get(end)
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'=')
+            {
+                return None;
             }
+            return Some((end, ParsedHtmlEntity::Str(value)));
         }
     }
 
