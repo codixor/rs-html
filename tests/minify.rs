@@ -405,7 +405,7 @@ fn referenced_cr_survives_html_preprocessing() {
         .minify_to_string("<div data-lines='a&#13;b'><textarea>a&#xD;b\r\nc\rd</textarea></div>");
     assert_eq!(out.matches("a&#13;b").count(), 2, "{out}");
     assert!(out.contains("b\nc\nd"));
-    assert_eq!(min.minify_to_string(&out), out);
+    assert_eq!(MinifyBuilder::new().minify_to_string(&out), out);
 }
 
 #[test]
