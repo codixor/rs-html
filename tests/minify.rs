@@ -3,6 +3,27 @@
 use rs_html::{CssBrowsers, MinifyBuilder, MinifyCfg, MinifyWarning};
 
 #[test]
+fn empty_form_values_and_searchable_hidden_state_survive_minification() {
+    for kind in ["checkbox", "radio"] {
+        for checked in ["", " checked"] {
+            let input = format!("<input type={kind} name=answer{checked}");
+            let empty = MinifyBuilder::new().minify_to_string(&format!("{input} value=\"\">"));
+            let missing = MinifyBuilder::new().minify_to_string(&format!("{input}>"));
+            assert!(empty.contains(" value>"), "{empty}");
+            assert!(!missing.contains(" value"), "{missing}");
+        }
+    }
+    for state in ["until-found", "Until-Found"] {
+        let html = format!("<div hidden={state}>text</div>");
+        assert_eq!(MinifyBuilder::new().minify_to_string(&html), html);
+    }
+    assert_eq!(
+        MinifyBuilder::new().minify_to_string("<div hidden>text</div>"),
+        "<div hidden>text</div>"
+    );
+}
+
+#[test]
 fn default_inline_css_preserves_min_width_media_queries() {
     let html = "<style>@media (min-width: 600px) { .demo { color: red; } }</style>";
     let out = MinifyBuilder::new().minify_css(true).minify_to_string(html);
@@ -366,4 +387,64 @@ fn duplicate_attributes_keep_the_first_value() {
         .keep_closing_tags(true)
         .minify_to_string("<p ID=first id=second iD=third>x</p>");
     assert_eq!(out, "<p id=first>x</p>");
+}
+
+#[test]
+fn preserves_viewport_separators() {
+    let out = MinifyBuilder::new().minify_to_string(r#"<meta name=viewport content=" width = device-width   initial-scale = 1 , maximum-scale=2 ">"#);
+    assert!(
+        out.contains("width=device-width initial-scale=1,maximum-scale=2"),
+        "{out}"
+    );
+}
+
+#[test]
+fn referenced_cr_survives_html_preprocessing() {
+    let min = MinifyBuilder::new();
+    let out = min
+        .minify_to_string("<div data-lines='a&#13;b'><textarea>a&#xD;b\r\nc\rd</textarea></div>");
+    assert_eq!(out.matches("a&#13;b").count(), 2, "{out}");
+    assert!(out.contains("b\nc\nd"));
+    assert_eq!(MinifyBuilder::new().minify_to_string(&out), out);
+}
+
+#[test]
+fn inherited_svg_text_spacing_survives() {
+    for attr in ["xml:space='preserve'", "style='white-space:pre'"] {
+        let html =
+            format!("<svg><g {attr}><text> A   B <tspan> C   D </tspan> E </text></g></svg>");
+        let out = MinifyBuilder::new().minify_to_string(&html);
+        assert!(out.contains("> A   B <tspan> C   D </tspan> E <"), "{out}");
+    }
+}
+
+#[test]
+fn pre_newline_is_protected_only_when_newly_exposed() {
+    let input = "<pre><!--note-->\nfirst</pre>";
+    assert_eq!(
+        MinifyBuilder::new().minify_to_string(input),
+        "<pre>\n\nfirst</pre>"
+    );
+    assert_eq!(
+        MinifyBuilder::new()
+            .keep_comments(true)
+            .minify_to_string(input),
+        input
+    );
+    let plain = "<pre>\nfirst</pre>";
+    assert_eq!(MinifyBuilder::new().minify_to_string(plain), plain);
+}
+
+#[test]
+fn script_type_matching_ignores_ascii_case() {
+    for kind in ["MODULE", "MoDuLe", "TEXT/JAVASCRIPT", "application/json"] {
+        let input = format!("<script type='{kind}'>const =</script>");
+        let cfg = MinifyBuilder::new().minify_js(true).build();
+        let report = rs_html::minify::minify_with_report(input.as_bytes(), &cfg);
+        assert_eq!(
+            report.warnings().is_empty(),
+            kind == "application/json",
+            "{kind}"
+        );
+    }
 }

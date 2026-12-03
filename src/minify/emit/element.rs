@@ -122,15 +122,27 @@ pub fn minify_element(
         return;
     };
 
+    let pre = ns == Namespace::Html && tag_name == b"pre";
+    let original_lf =
+        matches!(children.first(), Some(NodeData::Text { value }) if value.starts_with(b"\n"));
+    let start = out.len();
+    // SVG text can inherit white-space and xml:space from outside the subtree.
+    let svg_text = ns == Namespace::Svg && matches!(tag_name, b"text" | b"tspan" | b"textpath");
     minify_content(
         minifier,
         report,
         out,
         ns,
-        descendant_of_pre || (ns == Namespace::Html && tag_name == b"pre"),
+        descendant_of_pre || pre || svg_text,
         tag_name,
         children,
     );
+
+    // HTML discards one LF immediately after <pre>. Compensate only if
+    // removing a leading node has newly exposed a visible LF.
+    if pre && !original_lf && out.get(start) == Some(&b'\n') {
+        out.insert(start, b'\n');
+    }
 
     if closing_tag != ElementClosingTag::Present || can_omit_closing_tag {
         return;

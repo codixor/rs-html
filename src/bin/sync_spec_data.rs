@@ -15,7 +15,7 @@ enum HtmlDataNamespace {
     Svg,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HtmlDataAttrConfig {
     #[serde(default)]
@@ -133,6 +133,15 @@ static ATTR_RULES: &[AttrRule] = &[
             };
 
             for (tag_name, tag_attr) in tags_map {
+                // The upstream snapshot treats every empty input value as redundant.
+                // A checked radio or checkbox without a value submits "on".
+                let mut rule = tag_attr.clone();
+                match (ns, tag_name.as_str(), attr_name.as_str()) {
+                    (HtmlDataNamespace::Html, "input", "value") => rule.redundant_if_empty = false,
+                    // The enumerated hidden attribute also supports "until-found".
+                    (HtmlDataNamespace::Html, "*", "hidden") => rule.boolean = false,
+                    _ => {}
+                }
                 let ns_name = match ns {
                     HtmlDataNamespace::Html => "Html",
                     HtmlDataNamespace::Svg => "Svg",
@@ -145,7 +154,7 @@ static ATTR_RULES: &[AttrRule] = &[
                 writeln!(
                     &mut code,
                     r#"    AttrRule {{ attr: b"{attr_name}", ns: Namespace::{ns_name}, tag: {tag_expr}, min: {} }},"#,
-                    gen_attr_min_struct(tag_attr)
+                    gen_attr_min_struct(&rule)
                 )
                 .unwrap();
             }

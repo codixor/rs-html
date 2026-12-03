@@ -2588,7 +2588,7 @@ static ATTR_RULES: &[AttrRule] = &[
         ns: Namespace::Html,
         tag: None,
         min: AttributeMinification {
-            boolean: true,
+            boolean: false,
             case_insensitive: false,
             collapse: false,
             default_value: None,
@@ -6583,7 +6583,7 @@ static ATTR_RULES: &[AttrRule] = &[
             case_insensitive: false,
             collapse: false,
             default_value: None,
-            redundant_if_empty: true,
+            redundant_if_empty: false,
             trim: false,
         },
     },
