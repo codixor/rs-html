@@ -173,8 +173,15 @@ Deliberate non-goals for the typed core API:
 Those stay out of the typed surface on purpose. If you really need something
 vendor-specific, use the `MetaTag` / `LinkTag` escape hatches explicitly.
 
-If you also want typed JSON-LD integration through `rs-json`, enable
-`head-json-ld` and feed a `JsonLdDocument` directly:
+For typed JSON-LD, enable `head-json-ld`. When upgrading to `rs-html` 0.3,
+update your direct `rs-json` dependency to 0.6 as well. The document and error
+types in `HeadBuilder::json_ld_document` come from that version.
+
+```toml
+[dependencies]
+rs-html = { version = "0.3", features = ["head-json-ld"] }
+rs-json = { version = "0.6", default-features = false, features = ["ld"] }
+```
 
 ```rust
 # #[cfg(feature = "head-json-ld")] {
@@ -279,7 +286,7 @@ Best-fit guidance:
   once. This feature implies `std`.
 - `minify`:
   Enables the root HTML minifier, including inline CSS minification through
-  `rs-stylis` and inline JavaScript minification through `js`.
+  `rs-stylis` and inline JavaScript minification through `rs-js`.
 - `head`:
   Enables the builder-first HTML head metadata API under `rs_html::head`.
 - `head-json-ld`:
@@ -332,7 +339,7 @@ assert_eq!(rs_html::decode_html_entities_many(&inputs)[2], "&done");
 
 The root crate now owns the minifier spec/runtime data directly. The checked-in
 JSON source inputs live under `data/upstream/`, and the checked-in
-generated Rust modules live under `html/src/minify/gen/`.
+generated Rust modules live under `src/minify/gen/`.
 
 The expensive generated entity trie is gone. The minifier now reuses the root
 HTML entity tables directly, so `src/minify/gen/` only carries the smaller

@@ -1464,7 +1464,7 @@ checksum = "21b298a077223c19e5e24bb8389966c8a8a593415e3cc73fbcd9756ac745637a"
 
 [[package]]
 name = "rs-html"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "ahash",
  "aho-corasick",
@@ -1494,34 +1494,36 @@ dependencies = [
 
 [[package]]
 name = "rs-js"
-version = "0.1.1"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c5c20f973e93cc9f8783761a8c982e4882a217f207d524b4da18d9faa5965b0"
+checksum = "2ed398b259f742812ccb8887bc03a4eadedf6c4b60254de67ba4cbb3c00ec5b6"
 dependencies = [
  "oxc",
  "oxc_traverse",
+ "serde_json",
  "thiserror",
 ]
 
 [[package]]
 name = "rs-json"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24a5c4a8cf628bbcf598f119daf42ec7dd7750136d64d9ca77141831c081296d"
+checksum = "47ab950d03afac4464ebfaded50bfd9e7041c63accdff72c277eae10cd06fc7e"
 dependencies = [
+ "itoa",
  "memchr",
  "rs-format",
  "serde",
- "serde_json",
  "simdutf8",
  "thiserror",
+ "zmij",
 ]
 
 [[package]]
 name = "rs-stylis"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21475fc4bed013ae9b9318c771ba9bad47bf63337161c0f814a9759cf04d9bb3"
+checksum = "a5be08a4d603de5be5e84ae0ab46a4226327fce08cb404f561354a2fb26189b8"
 dependencies = [
  "bitflags",
  "bumpalo",
@@ -1547,9 +1549,9 @@ dependencies = [
 
 [[package]]
 name = "rs-stylis-derive"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0256e2eccf002e2dbebc42988c78a0353fa7cf0f13e681bcc39c76cd42e962ee"
+checksum = "9119a689f2481dfacb69a4716e9b3a2b1461051c0ea86787012cc5717e429cea"
 dependencies = [
  "convert_case",
  "proc-macro2",

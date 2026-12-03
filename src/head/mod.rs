@@ -1656,7 +1656,7 @@ impl HeadBuilder {
     }
 
     #[cfg(feature = "head-json-ld")]
-    /// Adds a typed JSON-LD document by serializing it through `rs-json`.
+    /// Adds a typed JSON-LD document from `rs-json` 0.6 with its `ld` feature enabled.
     ///
     /// # Errors
     ///
