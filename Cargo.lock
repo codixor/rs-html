@@ -704,6 +704,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonc-parser"
+version = "0.34.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ecded084f9b9a718d39668a42657c32253663d1f6afb3fbb9134f0305f73f48"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lazy-regex"
 version = "3.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -831,6 +841,7 @@ checksum = "fe861bfc1504a527d1c3dc0301b667f5b4a037164b24c998266d58b280cd000a"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
+ "oxc_ast_visit",
  "oxc_codegen",
  "oxc_diagnostics",
  "oxc_mangler",
@@ -1462,7 +1473,7 @@ checksum = "21b298a077223c19e5e24bb8389966c8a8a593415e3cc73fbcd9756ac745637a"
 
 [[package]]
 name = "rs-html"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ahash",
  "aho-corasick",
@@ -1492,10 +1503,11 @@ dependencies = [
 
 [[package]]
 name = "rs-js"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "284f5060f2ec66885aead34b11cd239245768db169d5a9a5baddcfa8a4c17e06"
+checksum = "45f6d504a11f9d15f5e42ed4a30be3a3c6d1ebacacf3d952706c2458a4320e39"
 dependencies = [
+ "jsonc-parser",
  "oxc",
  "oxc_traverse",
  "serde_json",
@@ -1519,9 +1531,9 @@ dependencies = [
 
 [[package]]
 name = "rs-stylis"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e8b1974fb89b021b9797681df9fe2c459ec8ea521f4416c0f613c113cba79f3"
+checksum = "2f2d8f45ea1e60f95988982433c667474653a7684bf7c3140867ea99cafd17c9"
 dependencies = [
  "bitflags",
  "bumpalo",
@@ -1547,9 +1559,9 @@ dependencies = [
 
 [[package]]
 name = "rs-stylis-derive"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51fccd502aa06402194a55281df275c14a141012461f794b944dd97f65cfe845"
+checksum = "21f3648cd029c7b985b4d69732c42cb4eaeb858514e89e293cdd934eee44bba9"
 dependencies = [
  "convert_case",
  "proc-macro2",

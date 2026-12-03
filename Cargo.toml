@@ -8,7 +8,7 @@ include = ["/src/**", "/benches/**", "/examples/**", "/tests/**", "/data/**", "!
 edition = "2024"
 rust-version = "1.100"
 license = "MIT AND (MIT OR Apache-2.0) AND Unicode-3.0 AND CC-BY-4.0 AND BSD-3-Clause"
-version = "0.4.0"
+version = "0.4.1"
 
 [lib]
 name = "rs_html"
@@ -31,8 +31,8 @@ ahash = { version = "0.8.14", optional = true }
 serde = { version = "1.0.229", default-features = false, optional = true, features = ["derive"] }
 serde_json = { version = "1.0.154", default-features = false, optional = true, features = ["std"] }
 rs-json = { version = "0.6.0", default-features = false, optional = true, features = ["ld"] }
-rs-js = { version = "0.2.0", default-features = false, optional = true }
-rs-stylis = { version = "0.3.0", default-features = false, optional = true }
+rs-js = { version = "0.2.1", default-features = false, optional = true }
+rs-stylis = { version = "0.3.1", default-features = false, optional = true }
 aho-corasick = { version = "1.1.5", optional = true }
 once_cell = { version = "1.21.4", optional = true }
 thiserror = { version = "2.0.21", optional = true }
