@@ -68,6 +68,11 @@ assert!(out.contains("console.log("));
 # }
 ```
 
+In `rs-html` 0.4, the optional `minify` feature uses `rs-js` 0.2 and
+`rs-stylis` 0.3. If you pass `rs_stylis::Browsers` directly, update your
+Stylis dependency to 0.3. You can also use `rs_html::CssBrowsers` without
+depending on Stylis directly.
+
 With CSS minification enabled, the default preserves traditional media queries
 such as `(min-width: 600px)` for browsers including Safari 16.3. Set minimum
 browser versions to control CSS syntax and vendor prefixes in both `<style>`
@@ -173,13 +178,12 @@ Deliberate non-goals for the typed core API:
 Those stay out of the typed surface on purpose. If you really need something
 vendor-specific, use the `MetaTag` / `LinkTag` escape hatches explicitly.
 
-For typed JSON-LD, enable `head-json-ld`. When upgrading to `rs-html` 0.3,
-update your direct `rs-json` dependency to 0.6 as well. The document and error
+For typed JSON-LD, enable `head-json-ld` and use `rs-json` 0.6. The document and error
 types in `HeadBuilder::json_ld_document` come from that version.
 
 ```toml
 [dependencies]
-rs-html = { version = "0.3", features = ["head-json-ld"] }
+rs-html = { version = "0.4", features = ["head-json-ld"] }
 rs-json = { version = "0.6", default-features = false, features = ["ld"] }
 ```
 

@@ -143,6 +143,26 @@ fn minifies_inline_javascript_with_js_crate() {
 }
 
 #[test]
+fn stylis_targets_and_module_reexports_work_in_the_same_document() {
+    let targets = rs_stylis::Browsers {
+        safari: Some((16 << 16) | (3 << 8)),
+        ..Default::default()
+    };
+    let minifier = MinifyBuilder::new()
+        .minify_css(true)
+        .minify_js(true)
+        .build_with_css_targets(targets);
+    let output = minifier.minify_to_string(concat!(
+        "<style>@media (width>=600px) { p { color: red } }</style>",
+        r#"<script type="module">export { boot   as   start } from "./boot.js";</script>"#,
+    ));
+
+    assert!(output.contains("(min-width:600px)"), "{output}");
+    assert!(output.contains("boot as start"), "{output}");
+    assert!(output.contains("./boot.js"), "{output}");
+}
+
+#[test]
 fn minifies_module_scripts_with_js_module_mode() {
     let cfg = MinifyBuilder::new().minify_js(true).build();
     let input = r#"<script type="module">export const answer = 1 + 2;console.log(answer)</script>"#;
