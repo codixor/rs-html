@@ -53,16 +53,25 @@ pub fn collapse_whitespace(val: &mut Vec<u8>) {
     val.truncate(write);
 }
 
-pub fn remove_all_whitespace(val: &mut Vec<u8>) {
+// A space can itself terminate a viewport directive. Only discard
+// whitespace adjacent to punctuation or at the ends.
+pub fn compact_viewport(val: &mut Vec<u8>) {
+    let punctuation = |c| matches!(c, b',' | b';' | b'=');
     let mut write = 0;
+    let mut space = false;
     for i in 0..val.len() {
         let c = val[i];
         if WHITESPACE[c] {
-            // Skip this character.
+            space = true;
             continue;
-        };
+        }
+        if space && write != 0 && !punctuation(val[write - 1]) && !punctuation(c) {
+            val[write] = b' ';
+            write += 1;
+        }
         val[write] = c;
         write += 1;
+        space = false;
     }
     val.truncate(write);
 }

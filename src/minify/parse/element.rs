@@ -201,10 +201,10 @@ pub fn parse_element(code: &mut Code, ns: Namespace, parent: &[u8]) -> NodeData 
         children,
     } = match (ns, elem_name.as_slice()) {
         (Namespace::Html | Namespace::Svg, b"script") => match attributes.get(b"type".as_ref()) {
-            Some(typ) if typ.as_slice() == b"module" => {
+            Some(typ) if typ.eq_ignore_ascii_case(b"module") => {
                 parse_script_content(code, ScriptOrStyleLang::JSModule)
             }
-            Some(mime) if !JAVASCRIPT_MIME_TYPES.contains(mime.as_slice()) => {
+            Some(mime) if !JAVASCRIPT_MIME_TYPES.contains(mime.to_ascii_lowercase().as_slice()) => {
                 parse_script_content(code, ScriptOrStyleLang::Data)
             }
             _ => parse_script_content(code, ScriptOrStyleLang::JS),

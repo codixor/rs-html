@@ -7,8 +7,8 @@ use crate::pattern::Replacer;
 use crate::spec::script::JAVASCRIPT_MIME_TYPES;
 use crate::spec::tag::ns::Namespace;
 use crate::whitespace::collapse_whitespace;
+use crate::whitespace::compact_viewport;
 use crate::whitespace::left_trim;
-use crate::whitespace::remove_all_whitespace;
 use crate::whitespace::right_trim;
 use aho_corasick::AhoCorasickBuilder;
 use aho_corasick::MatchKind;
@@ -423,7 +423,7 @@ pub fn minify_attr(
     let default_value = attr_cfg.and_then(|attr| attr.default_value);
 
     if is_viewport_content {
-        remove_all_whitespace(&mut value_raw);
+        compact_viewport(&mut value_raw);
     } else {
         // Trim before checking is_boolean as the entire attribute could be redundant post-minification.
         if should_trim {

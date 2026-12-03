@@ -4,16 +4,17 @@ use aho_corasick::AhoCorasickBuilder;
 use aho_corasick::MatchKind;
 use once_cell::sync::Lazy;
 
-static SHORTER_ENCODED_ENTITIES_ENCODED: &[&[u8]] = &[b"&nGt;", b"&nLt;"];
-static SHORTER_ENCODED_ENTITIES_DECODED: &[&[u8]] = &[
+static OUTPUT_ENTITIES_ENCODED: &[&[u8]] = &[b"&nGt;", b"&nLt;", b"&#13;"];
+static OUTPUT_ENTITIES_DECODED: &[&[u8]] = &[
     &[226, 137, 171, 226, 131, 146],
     &[226, 137, 170, 226, 131, 146],
+    b"\r",
 ];
 
-static SHORTER_ENCODED_ENTITIES_ENCODED_SEARCHER: Lazy<AhoCorasick> = Lazy::new(|| {
+static OUTPUT_ENTITIES_ENCODED_SEARCHER: Lazy<AhoCorasick> = Lazy::new(|| {
     AhoCorasickBuilder::new()
         .match_kind(MatchKind::LeftmostLongest)
-        .build(SHORTER_ENCODED_ENTITIES_DECODED)
+        .build(OUTPUT_ENTITIES_DECODED)
         .unwrap()
 });
 
@@ -43,6 +44,5 @@ pub fn encode_entities(code: &[u8], in_attr_val: bool) -> Vec<u8> {
         }
     }
     res.extend_from_slice(&code[start..]);
-    SHORTER_ENCODED_ENTITIES_ENCODED_SEARCHER
-        .replace_all_bytes(&res, SHORTER_ENCODED_ENTITIES_ENCODED)
+    OUTPUT_ENTITIES_ENCODED_SEARCHER.replace_all_bytes(&res, OUTPUT_ENTITIES_ENCODED)
 }
